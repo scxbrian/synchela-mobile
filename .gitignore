@@ -1,0 +1,25 @@
+# Gradle / build
+.gradle/
+build/
+captures/
+*.hprof
+
+# Local machine config (contains sdk.dir)
+local.properties
+
+# IDE
+.idea/
+*.iml
+.kotlin/
+
+# Kotlin/Native & Xcode
+iosApp/iosApp.xcodeproj/project.xcworkspace/
+iosApp/iosApp.xcodeproj/xcuserdata/
+iosApp/Pods/
+xcuserdata/
+*.xcuserstate
+DerivedData/
+
+# OS
+.DS_Store
+Thumbs.db

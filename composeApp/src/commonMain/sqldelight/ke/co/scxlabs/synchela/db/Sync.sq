@@ -1,0 +1,49 @@
+-- The outbox. Every write the user makes offline lands here first and is replayed in order,
+-- so the app never silently loses an entry and never posts one twice (`idempotency_key`
+-- becomes the transaction's external_ref, which the server keeps unique per user).
+CREATE TABLE pending_op (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind             TEXT    NOT NULL,
+    payload_json     TEXT    NOT NULL,
+    idempotency_key  TEXT    NOT NULL UNIQUE,
+    created_at       INTEGER NOT NULL,
+    attempts         INTEGER NOT NULL DEFAULT 0,
+    last_error       TEXT
+);
+
+CREATE TABLE sync_state (
+    key        TEXT NOT NULL PRIMARY KEY,
+    state_value TEXT,
+    updated_at INTEGER NOT NULL
+);
+
+enqueue:
+INSERT INTO pending_op(kind, payload_json, idempotency_key, created_at)
+VALUES (?, ?, ?, ?);
+
+nextBatch:
+SELECT * FROM pending_op ORDER BY created_at ASC, id ASC LIMIT ?;
+
+countPending:
+SELECT count(*) FROM pending_op;
+
+observePending:
+SELECT * FROM pending_op ORDER BY created_at ASC, id ASC;
+
+markFailed:
+UPDATE pending_op SET attempts = attempts + 1, last_error = ? WHERE id = ?;
+
+delete:
+DELETE FROM pending_op WHERE id = ?;
+
+deleteAll:
+DELETE FROM pending_op;
+
+putState:
+INSERT OR REPLACE INTO sync_state(key, state_value, updated_at) VALUES (?, ?, ?);
+
+getState:
+SELECT * FROM sync_state WHERE key = ?;
+
+deleteAllState:
+DELETE FROM sync_state;

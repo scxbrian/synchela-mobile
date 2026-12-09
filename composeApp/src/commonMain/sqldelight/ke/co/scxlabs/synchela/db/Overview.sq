@@ -1,0 +1,35 @@
+-- The overview is a computed roll-up, not a record: caching the server's own numbers keeps
+-- the offline screen identical to the online one instead of re-deriving them on the device.
+CREATE TABLE overview_snapshot (
+    period_key           TEXT    NOT NULL PRIMARY KEY,
+    granularity          TEXT    NOT NULL,
+    anchor_date          TEXT    NOT NULL,
+    month                TEXT    NOT NULL,
+    period_from          TEXT    NOT NULL,
+    period_to            TEXT    NOT NULL,
+    total_balance_minor  INTEGER NOT NULL,
+    total_saved_minor    INTEGER NOT NULL,
+    income_minor         INTEGER NOT NULL,
+    expenses_minor       INTEGER NOT NULL,
+    saved_minor          INTEGER NOT NULL,
+    fees_minor           INTEGER NOT NULL,
+    prev_income_minor    INTEGER,
+    prev_expenses_minor  INTEGER,
+    prev_saved_minor     INTEGER,
+    prev_fees_minor      INTEGER,
+    synced_at            INTEGER NOT NULL
+);
+
+upsert:
+INSERT OR REPLACE INTO overview_snapshot(
+    period_key, granularity, anchor_date, month, period_from, period_to,
+    total_balance_minor, total_saved_minor,
+    income_minor, expenses_minor, saved_minor, fees_minor,
+    prev_income_minor, prev_expenses_minor, prev_saved_minor, prev_fees_minor, synced_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+select:
+SELECT * FROM overview_snapshot WHERE period_key = ?;
+
+deleteAll:
+DELETE FROM overview_snapshot;

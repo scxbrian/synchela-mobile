@@ -1,0 +1,54 @@
+package ke.co.scxlabs.synchela.di
+
+import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import ke.co.scxlabs.synchela.core.network.ApiClient
+import ke.co.scxlabs.synchela.core.sync.SyncEngine
+import ke.co.scxlabs.synchela.data.local.createDatabase
+import ke.co.scxlabs.synchela.data.remote.SynchelaApi
+import ke.co.scxlabs.synchela.data.repository.AuthRepository
+import ke.co.scxlabs.synchela.data.repository.LedgerRepository
+import ke.co.scxlabs.synchela.data.repository.OverviewRepository
+import ke.co.scxlabs.synchela.ui.screens.auth.LoginViewModel
+import ke.co.scxlabs.synchela.ui.screens.ledger.LedgerViewModel
+import ke.co.scxlabs.synchela.ui.screens.overview.OverviewViewModel
+import org.koin.core.KoinApplication
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModelOf
+import org.koin.dsl.module
+
+expect val platformModule: Module
+
+fun appModule(apiBase: String): Module = module {
+    single {
+        HttpClient {
+            expectSuccess = false
+            install(ContentNegotiation) { json(ApiClient.DefaultJson) }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10_000
+                connectTimeoutMillis = 10_000
+                socketTimeoutMillis = 30_000
+            }
+        }
+    }
+    single { ApiClient(http = get(), baseUrl = apiBase, tokens = get()) }
+    single { SynchelaApi(get()) }
+    single { createDatabase(get()) }
+
+    single { OverviewRepository(db = get(), api = get()) }
+    single { LedgerRepository(db = get(), api = get()) }
+    single { SyncEngine(db = get(), api = get()) }
+    single { AuthRepository(api = get(), tokens = get(), db = get(), device = get()) }
+
+    viewModelOf(::LoginViewModel)
+    viewModelOf(::OverviewViewModel)
+    viewModelOf(::LedgerViewModel)
+}
+
+fun initKoin(apiBase: String, extra: KoinApplication.() -> Unit = {}) = startKoin {
+    extra()
+    modules(platformModule, appModule(apiBase))
+}

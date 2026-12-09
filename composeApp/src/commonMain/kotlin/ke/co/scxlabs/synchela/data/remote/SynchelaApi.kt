@@ -1,0 +1,104 @@
+package ke.co.scxlabs.synchela.data.remote
+
+import ke.co.scxlabs.synchela.core.network.ApiClient
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * One function per endpoint the app uses, named after it. Paths are relative to /api, which
+ * [ApiClient] adds.
+ */
+class SynchelaApi(private val client: ApiClient) {
+
+    // ---- auth ----------------------------------------------------------------------------
+    /**
+     * Sending `device_name` is what makes the server mint a long-lived token with scope
+     * "mobile"; without it we would only get a session cookie, which a native app cannot use.
+     */
+    suspend fun login(email: String, password: String, deviceName: String): AuthDto =
+        client.post(
+            "/auth/login",
+            AuthDto.serializer(),
+            buildJsonObject {
+                put("email", email)
+                put("password", password)
+                put("device_name", deviceName)
+            },
+        )
+
+    suspend fun register(
+        email: String,
+        displayName: String,
+        password: String,
+        deviceName: String,
+    ): AuthDto = client.post(
+        "/auth/register",
+        AuthDto.serializer(),
+        buildJsonObject {
+            put("email", email)
+            put("display_name", displayName)
+            put("password", password)
+            put("device_name", deviceName)
+        },
+    )
+
+    suspend fun me(): MeDto = client.get("/auth/me", MeDto.serializer())
+
+    /**
+     * Signing out of a device means revoking that device's token, not calling /auth/logout:
+     * logout ends a browser session, and this app never has one. The name is the device_name
+     * the token was created with.
+     */
+    suspend fun revokeToken(deviceName: String) {
+        client.delete("/auth/tokens/$deviceName")
+    }
+
+    // ---- reads ---------------------------------------------------------------------------
+    suspend fun overview(granularity: String, anchorDate: String): OverviewDto =
+        client.get(
+            "/overview",
+            OverviewDto.serializer(),
+            mapOf("granularity" to granularity, "date" to anchorDate),
+        )
+
+    suspend fun transactions(
+        granularity: String,
+        anchorDate: String,
+        kind: String? = null,
+        account: String? = null,
+        category: String? = null,
+        query: String? = null,
+        allTime: Boolean = false,
+        limit: Int = 100,
+        offset: Int = 0,
+    ): TransactionsPageDto = client.get(
+        "/transactions",
+        TransactionsPageDto.serializer(),
+        mapOf(
+            "granularity" to granularity,
+            "date" to anchorDate,
+            "kind" to kind,
+            "account" to account,
+            "category" to category,
+            "q" to query,
+            "all_time" to if (allTime) "true" else null,
+            "limit" to limit.toString(),
+            "offset" to offset.toString(),
+        ),
+    )
+
+    suspend fun accounts(): AccountsDto = client.get("/accounts", AccountsDto.serializer())
+
+    // ---- writes (replayed from the outbox) -----------------------------------------------
+    suspend fun createTransaction(payload: JsonObject): CreatedTransactionDto =
+        client.post("/transactions", CreatedTransactionDto.serializer(), payload)
+
+    suspend fun setCategory(transactionId: String, payload: JsonObject) {
+        client.patch("/transactions/$transactionId/category", CreatedTransactionDto.serializer(), payload)
+    }
+
+    suspend fun ingestSms(payload: JsonObject) {
+        client.postIgnoringBody("/ingest/sms", payload)
+    }
+}

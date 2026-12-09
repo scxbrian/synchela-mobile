@@ -1,0 +1,17 @@
+package ke.co.scxlabs.synchela.di
+
+import ke.co.scxlabs.synchela.core.security.DeviceInfo
+import ke.co.scxlabs.synchela.core.security.TokenStore
+import ke.co.scxlabs.synchela.data.local.DriverFactory
+import ke.co.scxlabs.synchela.db.AndroidDriverFactory
+import ke.co.scxlabs.synchela.security.AndroidDeviceInfo
+import ke.co.scxlabs.synchela.security.AndroidTokenStore
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+actual val platformModule: Module = module {
+    single<TokenStore> { AndroidTokenStore(androidContext()) }
+    single<DriverFactory> { AndroidDriverFactory(androidContext()) }
+    single<DeviceInfo> { AndroidDeviceInfo() }
+}

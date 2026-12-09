@@ -1,0 +1,124 @@
+package ke.co.scxlabs.synchela.data.repository
+
+import ke.co.scxlabs.synchela.core.network.ApiError
+import ke.co.scxlabs.synchela.core.security.DeviceInfo
+import ke.co.scxlabs.synchela.core.security.TokenStore
+import ke.co.scxlabs.synchela.core.time.Nairobi
+import ke.co.scxlabs.synchela.data.local.wipe
+import ke.co.scxlabs.synchela.data.remote.SynchelaApi
+import ke.co.scxlabs.synchela.db.SynchelaDatabase
+import ke.co.scxlabs.synchela.domain.model.Session
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Who is signed in, and the token that proves it.
+ *
+ * Offline-first changes what "signed in" means: the app must open to the person's data with
+ * no network at all, so the stored token plus the remembered identity is enough to start.
+ * /auth/me is a background confirmation, not a gate — only an actual 401 signs anyone out.
+ */
+class AuthRepository(
+    private val api: SynchelaApi,
+    private val tokens: TokenStore,
+    private val db: SynchelaDatabase,
+    private val device: DeviceInfo,
+) {
+    private val _session = MutableStateFlow<Session?>(null)
+    val session: StateFlow<Session?> = _session.asStateFlow()
+
+    /**
+     * Called once at start-up. Returns the remembered session without waiting for the network.
+     */
+    fun restore(): Session? {
+        if (tokens.current() == null) return null
+        val remembered = readRemembered()
+        _session.value = remembered
+        return remembered
+    }
+
+    /** Confirms the token is still good. A 401 is the only reason to sign out. */
+    suspend fun confirm(): ApiError? {
+        if (tokens.current() == null) return null
+        return try {
+            val fresh = api.me().user
+            val session = Session(fresh.id, fresh.email, fresh.displayName)
+            remember(session)
+            _session.value = session
+            null
+        } catch (error: ApiError) {
+            if (error is ApiError.Http && error.status == 401) signOutLocally()
+            error
+        }
+    }
+
+    suspend fun signIn(email: String, password: String): Result<Session> = runCatching {
+        val answer = api.login(email.trim(), password, device.name)
+        val token = answer.token
+            ?: throw ApiError.BadResponse("The server did not issue a device token.")
+        tokens.save(token)
+        rememberDeviceName(device.name)
+        val session = Session(answer.user.id, answer.user.email, answer.user.displayName)
+        remember(session)
+        _session.value = session
+        session
+    }
+
+    suspend fun signUp(email: String, displayName: String, password: String): Result<Session> =
+        runCatching {
+            val answer = api.register(email.trim(), displayName.trim(), password, device.name)
+            val token = answer.token
+                ?: throw ApiError.BadResponse("The server did not issue a device token.")
+            tokens.save(token)
+            rememberDeviceName(device.name)
+            val session = Session(answer.user.id, answer.user.email, answer.user.displayName)
+            remember(session)
+            _session.value = session
+            session
+        }
+
+    /**
+     * Revokes the token server-side when possible, then clears the device either way: a person
+     * signing out with no signal must still have their data removed from this phone.
+     */
+    suspend fun signOut() {
+        val name = rememberedDeviceName()
+        if (name != null) runCatching { api.revokeToken(name) }
+        signOutLocally()
+    }
+
+    private fun signOutLocally() {
+        tokens.clear()
+        db.wipe()
+        _session.value = null
+    }
+
+    private fun remember(session: Session) {
+        val now = Nairobi.nowEpochMillis()
+        db.syncQueries.putState(KEY_USER_ID, session.userId, now)
+        db.syncQueries.putState(KEY_EMAIL, session.email, now)
+        db.syncQueries.putState(KEY_NAME, session.displayName, now)
+    }
+
+    private fun readRemembered(): Session? {
+        val id = state(KEY_USER_ID) ?: return null
+        val email = state(KEY_EMAIL) ?: return null
+        return Session(id, email, state(KEY_NAME))
+    }
+
+    private fun rememberDeviceName(name: String) =
+        db.syncQueries.putState(KEY_DEVICE, name, Nairobi.nowEpochMillis())
+
+    private fun rememberedDeviceName(): String? = state(KEY_DEVICE)
+
+    private fun state(key: String): String? =
+        db.syncQueries.getState(key).executeAsOneOrNull()?.state_value
+
+    private companion object {
+        const val KEY_USER_ID = "session.user_id"
+        const val KEY_EMAIL = "session.email"
+        const val KEY_NAME = "session.display_name"
+        const val KEY_DEVICE = "session.device_name"
+    }
+}

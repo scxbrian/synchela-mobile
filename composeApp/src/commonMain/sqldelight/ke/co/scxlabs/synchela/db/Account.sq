@@ -1,0 +1,28 @@
+-- Mirrors GET /api/overview's `accounts` rows, which is the shape every screen shows.
+CREATE TABLE account (
+    id             TEXT    NOT NULL PRIMARY KEY,
+    name           TEXT    NOT NULL,
+    type           TEXT    NOT NULL,
+    balance_minor  INTEGER NOT NULL,
+    archived       INTEGER NOT NULL DEFAULT 0,
+    synced_at      INTEGER NOT NULL
+);
+
+upsert:
+INSERT INTO account(id, name, type, balance_minor, archived, synced_at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+    name = excluded.name,
+    type = excluded.type,
+    balance_minor = excluded.balance_minor,
+    archived = excluded.archived,
+    synced_at = excluded.synced_at;
+
+selectAll:
+SELECT * FROM account WHERE archived = 0 ORDER BY balance_minor DESC, name ASC;
+
+deleteMissing:
+DELETE FROM account WHERE synced_at < ?;
+
+deleteAll:
+DELETE FROM account;

@@ -1,0 +1,16 @@
+package ke.co.scxlabs.synchela.di
+
+import ke.co.scxlabs.synchela.core.security.DeviceInfo
+import ke.co.scxlabs.synchela.core.security.TokenStore
+import ke.co.scxlabs.synchela.data.local.DriverFactory
+import ke.co.scxlabs.synchela.db.IosDriverFactory
+import ke.co.scxlabs.synchela.security.IosDeviceInfo
+import ke.co.scxlabs.synchela.security.KeychainTokenStore
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+actual val platformModule: Module = module {
+    single<TokenStore> { KeychainTokenStore() }
+    single<DriverFactory> { IosDriverFactory() }
+    single<DeviceInfo> { IosDeviceInfo() }
+}
