@@ -33,6 +33,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
 import ke.co.scxlabs.synchela.ui.screens.importing.ImportViewModel
+import ke.co.scxlabs.synchela.ui.screens.scan.ScanViewModel
 import ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingViewModel
 import org.koin.core.module.dsl.viewModel
 import ke.co.scxlabs.synchela.core.prefs.ThemePreference
@@ -82,6 +83,7 @@ fun appModule(apiBase: String): Module = module {
     viewModelOf(::AccountViewModel)
     viewModelOf(::EntryViewModel)
     viewModelOf(::ImportViewModel)
+    viewModelOf(::ScanViewModel)
     viewModel { (intro: Boolean) -> OnboardingViewModel(intro, get(), get(), get(), get(), get()) }
     viewModelOf(::SettingsViewModel)
     viewModelOf(::InsightsViewModel)

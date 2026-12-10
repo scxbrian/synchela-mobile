@@ -74,6 +74,24 @@ class AuthRepository(
         session
     }
 
+    /**
+     * Google or Apple. [keepIntro] is true from "Create account", where a new account picks up
+     * the intro answers; signing in to an existing one drops them.
+     */
+    suspend fun signInWith(provider: String, idToken: String, displayName: String?, keepIntro: Boolean): Result<Session> = runCatching {
+        val name = sessionDeviceName()
+        val answer = api.nativeSignIn(provider, idToken, name, displayName)
+        val token = answer.token ?: throw ApiError.BadResponse("The server did not issue a device token.")
+        tokens.save(token)
+        rememberDeviceName(name)
+        val session = answer.user.toSession()
+        remember(session)
+        // A brand-new account (not onboarded yet) keeps the intro answers either way.
+        if (!keepIntro && session.onboarded) dropIntroAnswers()
+        _session.value = session
+        session
+    }
+
     suspend fun signUp(email: String, displayName: String, password: String): Result<Session> =
         runCatching {
             val name = sessionDeviceName()
@@ -97,6 +115,11 @@ class AuthRepository(
         if (name != null) runCatching { api.revokeToken(name) }
         signOutLocally()
     }
+
+    /** Sends a new verification code to the signed-in email. */
+    suspend fun sendEmailCode(): Result<Unit> = runCatching { api.sendEmailCode() }
+
+    suspend fun verifyEmail(code: String): Result<Unit> = runCatching { adopt(api.verifyEmail(code).user) }
 
     /** "Edit Display Name". */
     suspend fun updateName(name: String): Result<Unit> = runCatching {
@@ -173,6 +196,7 @@ class AuthRepository(
         db.syncQueries.putState(KEY_AVATAR, session.avatarUrl, now)
         db.syncQueries.putState(KEY_HAS_PASSWORD, session.hasPassword.toString(), now)
         db.syncQueries.putState(KEY_ONBOARDED, session.onboarded.toString(), now)
+        db.syncQueries.putState(KEY_VERIFIED, session.emailVerified.toString(), now)
     }
 
     private fun readRemembered(): Session? {
@@ -181,6 +205,7 @@ class AuthRepository(
         return Session(
             id, email, state(KEY_NAME), state(KEY_AVATAR), state(KEY_HAS_PASSWORD) != "false",
             onboarded = state(KEY_ONBOARDED) != "false",
+            emailVerified = state(KEY_VERIFIED) != "false",
         )
     }
 
@@ -200,6 +225,7 @@ class AuthRepository(
         const val KEY_NAME = "session.display_name"
         const val KEY_DEVICE = "session.device_name"
         const val KEY_ONBOARDED = "session.onboarded"
+        const val KEY_VERIFIED = "session.email_verified"
     }
 }
 
@@ -210,4 +236,5 @@ private fun ke.co.scxlabs.synchela.data.remote.UserDto.toSession() =
         onboarded = onboarding?.completed ?: true,
         goal = onboarding?.goal,
         heardFromSaved = onboarding?.heardFrom != null,
+        emailVerified = emailVerified,
     )

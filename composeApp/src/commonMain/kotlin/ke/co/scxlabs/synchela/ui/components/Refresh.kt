@@ -39,6 +39,9 @@ val LocalRefreshHost = staticCompositionLocalOf { RefreshHost() }
 /** Opens the "Record transaction" sheet with "expense", "income" or "transfer" chosen. */
 val LocalOpenEntry = staticCompositionLocalOf<(String) -> Unit> { {} }
 
+/** Opens the entry sheet already filled in (a scanned receipt, for example). */
+val LocalOpenDraft = staticCompositionLocalOf<(ke.co.scxlabs.synchela.ui.screens.entry.EntryDraft) -> Unit> { {} }
+
 /** [refreshing] is the screen's own loading flag, so the spinner stays until the data is in. */
 @Composable
 fun RefreshOnPull(refreshing: Boolean, onRefresh: () -> Unit) {

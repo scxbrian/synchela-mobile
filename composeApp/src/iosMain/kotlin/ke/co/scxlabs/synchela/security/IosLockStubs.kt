@@ -19,3 +19,11 @@ class IosPinVault : PinVault {
     override fun matches(pin: String) = false
     override fun clear() = Unit
 }
+
+/** Google and Apple sign-in on iPhone arrive with the iOS build (AuthenticationServices). */
+class IosSocialSignIn : ke.co.scxlabs.synchela.core.security.SocialSignIn {
+    override val googleAvailable: Boolean = false
+    override val appleAvailable: Boolean = false
+    override suspend fun google() = ke.co.scxlabs.synchela.core.security.SocialResult.Failed("Coming to iPhone soon.")
+    override suspend fun apple() = ke.co.scxlabs.synchela.core.security.SocialResult.Failed("Coming to iPhone soon.")
+}

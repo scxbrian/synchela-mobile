@@ -79,8 +79,9 @@ class EditRepository(
     suspend fun setCounted(transactionId: String, counted: Boolean): Result<Unit> =
         online { api.patchTransaction(transactionId, buildJsonObject { put("exclude_from_totals", !counted) }) }.also { refreshed(it, transactionId) }
 
-    suspend fun addToCategory(categoryId: String, ids: List<String>): Result<Int> =
-        online { api.addToCategory(categoryId, ids).updated }
+    /** (added, look-alikes that followed). */
+    suspend fun addToCategory(categoryId: String, ids: List<String>): Result<Pair<Int, Int>> =
+        online { api.addToCategory(categoryId, ids).let { it.updated to it.similarMoved } }
 
     /** The category picker's list: entries of [kind] across all time, matching [query]. */
     suspend fun candidates(kind: String, query: String): Result<List<TransactionDto>> = online {

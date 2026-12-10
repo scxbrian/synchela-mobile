@@ -169,7 +169,7 @@ private fun errorFrom(text: String, status: Int): Pair<String, String> {
 }
 
 companion object {
-    private val ANSWER_401 = setOf("/auth/login", "/auth/register", "/auth/pin/verify")
+    private val ANSWER_401 = setOf("/auth/login", "/auth/register", "/auth/pin/verify", "/auth/oauth/google/native", "/auth/oauth/apple/native")
 
     val DefaultJson: Json = Json {
         ignoreUnknownKeys = true   // the server may add fields before the app knows them

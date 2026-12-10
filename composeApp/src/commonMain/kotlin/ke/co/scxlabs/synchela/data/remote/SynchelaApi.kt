@@ -44,6 +44,18 @@ class SynchelaApi(private val client: ApiClient) {
     )
 
     /** Liveness only; the reply is {"status":"ok"}. */
+    /** Google or Apple: an ID token from the phone's own sign-in, exchanged for a device token. */
+    suspend fun nativeSignIn(provider: String, idToken: String, deviceName: String, displayName: String?): AuthDto =
+        client.post(
+            "/auth/oauth/$provider/native",
+            AuthDto.serializer(),
+            buildJsonObject {
+                put("id_token", idToken)
+                put("device_name", deviceName)
+                if (!displayName.isNullOrBlank()) put("display_name", displayName.take(120))
+            },
+        )
+
     suspend fun health() {
         client.get("/health", JsonObject.serializer())
     }
@@ -71,6 +83,14 @@ class SynchelaApi(private val client: ApiClient) {
         )
 
     suspend fun patchMe(body: JsonObject): MeDto = client.patch("/auth/me", MeDto.serializer(), body)
+
+    /** Emails a fresh 6-digit code; refused (400) if one went out less than a minute ago. */
+    suspend fun sendEmailCode() {
+        client.post("/auth/email/send-code", JsonObject.serializer(), buildJsonObject { })
+    }
+
+    suspend fun verifyEmail(code: String): MeDto =
+        client.post("/auth/email/verify", MeDto.serializer(), buildJsonObject { put("code", code) })
 
     /** A wallet: kind "asset" with a subtype (mpesa, bank, savings, mmf, cash). */
     suspend fun createWallet(name: String, subtype: String) {
@@ -216,6 +236,17 @@ class SynchelaApi(private val client: ApiClient) {
     }
 
     // ---- writes (replayed from the outbox) -----------------------------------------------
+    /** Only the text and QR read on the phone are sent; the photo stays on it. Pro only (402). */
+    suspend fun parseReceipt(text: String, qr: String?): ReceiptDto =
+        client.post(
+            "/import/receipt",
+            ReceiptDto.serializer(),
+            buildJsonObject {
+                put("raw_text", text.take(20_000))
+                if (qr != null) put("qr_text", qr.take(2_000))
+            },
+        )
+
     suspend fun createTransaction(payload: JsonObject): CreatedTransactionDto =
         client.post("/transactions", CreatedTransactionDto.serializer(), payload)
 

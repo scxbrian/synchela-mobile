@@ -343,6 +343,38 @@ object SynchelaIcons {
             p("M15 9h.01", fill = false, stroke = true, width = 2f)
         }
     }
+    val eye: ImageVector by lazy {
+        icon("eye") {
+            p("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0", fill = false, stroke = true, width = 2f)
+            p("M9.0 12.0A3.0 3.0 0 1 0 15.0 12.0A3.0 3.0 0 1 0 9.0 12.0Z", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val mail: ImageVector by lazy {
+        icon("mail") {
+            p("M4.0 4.0H20.0A2.0 2.0 0 0 1 22.0 6.0V18.0A2.0 2.0 0 0 1 20.0 20.0H4.0A2.0 2.0 0 0 1 2.0 18.0V6.0A2.0 2.0 0 0 1 4.0 4.0Z", fill = false, stroke = true, width = 2f)
+            p("m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val image: ImageVector by lazy {
+        icon("image") {
+            p("M5.0 3.0H19.0A2.0 2.0 0 0 1 21.0 5.0V19.0A2.0 2.0 0 0 1 19.0 21.0H5.0A2.0 2.0 0 0 1 3.0 19.0V5.0A2.0 2.0 0 0 1 5.0 3.0Z", fill = false, stroke = true, width = 2f)
+            p("M7.0 9.0A2.0 2.0 0 1 0 11.0 9.0A2.0 2.0 0 1 0 7.0 9.0Z", fill = false, stroke = true, width = 2f)
+            p("m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val zap: ImageVector by lazy {
+        icon("zap") {
+            p("M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val zapOff: ImageVector by lazy {
+        icon("zap-off") {
+            p("M10.513 4.856 13.12 2.17a.5.5 0 0 1 .86.46l-1.377 4.317", fill = false, stroke = true, width = 2f)
+            p("M15.656 10H20a1 1 0 0 1 .78 1.63l-1.72 1.773", fill = false, stroke = true, width = 2f)
+            p("M16.273 16.273 10.88 21.83a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14H4a1 1 0 0 1-.78-1.63l4.507-4.643", fill = false, stroke = true, width = 2f)
+            p("m2 2 20 20", fill = false, stroke = true, width = 2f)
+        }
+    }
 
     /** By the web's name, so data that names a glyph ("cart", "sim") finds it. */
     val byName: Map<String, ImageVector> by lazy {
@@ -397,6 +429,11 @@ object SynchelaIcons {
         "check" to check,
         "fingerprint" to fingerprint,
         "face" to face,
+        "eye" to eye,
+        "mail" to mail,
+        "image" to image,
+        "zap" to zap,
+        "zap-off" to zapOff,
         )
     }
 }

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GENERATED from synchela-web/assets/sentisvg.svg by docs/gen_launcher.py; do not edit by hand. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="25.00" android:translateY="25.00" android:scaleX="0.24167" android:scaleY="0.24167">
+        <path android:pathData="M 65 44 C 52 57, 48 67, 48 80 C 48 94, 54 104, 67 117 L 89 139 L 119 139 L 86 106 C 78 98, 76 92, 76 85 C 76 79, 79 73, 86 66 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="58.6" android:startY="53.5"
+                    android:endX="108.3" android:endY="129.5">
+                    <item android:offset="0.0" android:color="#FF129E51"/>
+                    <item android:offset="0.35" android:color="#FF25E278"/>
+                    <item android:offset="1.0" android:color="#FF18BD60"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M 65 44 L 89 20 L 146 20 L 106 60 L 92 60 C 86 60, 81 62, 76 67 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="77.2" android:startY="27.1"
+                    android:endX="133.8" android:endY="59.9">
+                    <item android:offset="0.0" android:color="#FF29EB7E"/>
+                    <item android:offset="0.55" android:color="#FF1ECA67"/>
+                    <item android:offset="1.0" android:color="#FF119C50"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M 146 20 L 182 56 L 182 88 L 146 88 L 146 60 L 106 60 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="106.0" android:startY="20.0"
+                    android:endX="182.0" android:endY="88.0">
+                    <item android:offset="0.0" android:color="#FF0E934A"/>
+                    <item android:offset="0.4" android:color="#FF1CC765"/>
+                    <item android:offset="1.0" android:color="#FF26E479"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M 175 196 C 188 183, 192 173, 192 160 C 192 146, 186 136, 173 123 L 151 101 L 121 101 L 154 134 C 162 142, 164 148, 164 155 C 164 161, 161 167, 154 174 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="131.7" android:startY="110.5"
+                    android:endX="181.3" android:endY="186.5">
+                    <item android:offset="0.0" android:color="#FF19BF61"/>
+                    <item android:offset="0.65" android:color="#FF26E579"/>
+                    <item android:offset="1.0" android:color="#FF119B4F"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M 175 196 L 151 220 L 94 220 L 134 180 L 148 180 C 154 180, 159 178, 164 173 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="162.8" android:startY="212.9"
+                    android:endX="106.2" android:endY="180.1">
+                    <item android:offset="0.0" android:color="#FF29EB7E"/>
+                    <item android:offset="0.55" android:color="#FF1ECA67"/>
+                    <item android:offset="1.0" android:color="#FF119C50"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M 94 220 L 58 184 L 58 152 L 94 152 L 94 180 L 134 180 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="134.0" android:startY="220.0"
+                    android:endX="58.0" android:endY="152.0">
+                    <item android:offset="0.0" android:color="#FF0E934A"/>
+                    <item android:offset="0.45" android:color="#FF1DC966"/>
+                    <item android:offset="1.0" android:color="#FF27E67A"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

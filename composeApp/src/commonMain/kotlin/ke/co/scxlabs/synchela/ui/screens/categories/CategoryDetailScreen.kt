@@ -277,7 +277,33 @@ private fun AddEntriesSheet(categoryId: String, categoryName: String, kind: Stri
         )
     }
 
-    ke.co.scxlabs.synchela.ui.components.Sheet("Add to $categoryName", { onClose(false) }) {
+    ke.co.scxlabs.synchela.ui.components.Sheet("Add to $categoryName", { onClose(false) }, footer = {
+        ke.co.scxlabs.synchela.ui.components.PillButton(
+                when {
+                    busy -> "Adding…"
+                    picked.isEmpty() -> "Choose entries to add"
+                    else -> "Add ${picked.size} ${if (picked.size == 1) "entry" else "entries"}"
+                },
+                {
+                    busy = true
+                    scope.launch {
+                        edits.addToCategory(categoryId, picked.toList()).fold(
+                            onSuccess = { (n, similar) ->
+                                toast(
+                                    "Added $n ${if (n == 1) "entry" else "entries"} to $categoryName" +
+                                        if (similar > 0) ", plus $similar similar ${if (similar == 1) "one" else "ones"}." else ".",
+                                )
+                                onClose(true)
+                            },
+                            onFailure = { e -> toast(e.message ?: "Could not add selected entries."); busy = false },
+                        )
+                    }
+                },
+                Modifier.fillMaxWidth(),
+                enabled = !busy && picked.isNotEmpty(),
+            )
+    }) {
+        Text("Pick entries to file here. Older ones from the same number, till or shop follow automatically.", color = colors.ink3, fontSize = Synchela.fontSizes.xs)
         ke.co.scxlabs.synchela.ui.components.TextInput(query, { query = it }, "Search payee, reference or amount", clearable = true)
         val list = results
         when {
@@ -311,23 +337,5 @@ private fun AddEntriesSheet(categoryId: String, categoryName: String, kind: Stri
                 }
             }
         }
-        ke.co.scxlabs.synchela.ui.components.PillButton(
-            when {
-                busy -> "Adding…"
-                picked.isEmpty() -> "Choose entries to add"
-                else -> "Add ${picked.size} ${if (picked.size == 1) "entry" else "entries"}"
-            },
-            {
-                busy = true
-                scope.launch {
-                    edits.addToCategory(categoryId, picked.toList()).fold(
-                        onSuccess = { n -> toast("Added $n ${if (n == 1) "entry" else "entries"} to $categoryName."); onClose(true) },
-                        onFailure = { e -> toast(e.message ?: "Could not add selected entries."); busy = false },
-                    )
-                }
-            },
-            Modifier.fillMaxWidth(),
-            enabled = !busy && picked.isNotEmpty(),
-        )
     }
 }

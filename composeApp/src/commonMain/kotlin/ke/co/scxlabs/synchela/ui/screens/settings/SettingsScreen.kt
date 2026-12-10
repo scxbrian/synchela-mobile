@@ -223,7 +223,7 @@ private fun Discrepancy(
 
 /** The web's legal sheet: the document's title, effective date, then its text. */
 @Composable
-private fun LegalSheet(doc: LegalDoc, onDismiss: () -> Unit) {
+internal fun LegalSheet(doc: LegalDoc, onDismiss: () -> Unit) {
     val colors = Synchela.colors
     Sheet(doc.title, onDismiss) {
         Eyebrow(doc.updated)

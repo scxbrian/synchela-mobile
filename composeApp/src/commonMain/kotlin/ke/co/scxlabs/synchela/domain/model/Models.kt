@@ -15,6 +15,8 @@ data class Session(
     val goal: String? = null,
     /** True once "How did you hear about SyncHela?" has an answer (asked only once). */
     val heardFromSaved: Boolean = false,
+    /** False until the 6-digit code we email is entered (Google/Apple accounts start true). */
+    val emailVerified: Boolean = true,
 )
 
 /** An account as the overview lists it: `type` is already resolved by the server. */

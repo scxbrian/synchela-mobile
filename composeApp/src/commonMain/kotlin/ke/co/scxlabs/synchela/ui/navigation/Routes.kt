@@ -26,7 +26,7 @@ sealed interface Route {
     data object Budgets : Route { override val title = "Budgets"; override val months = true }
     data object Categories : Route { override val title = "Categories" }
     data object ImportStatement : Route { override val title = "Import" }
-    data object Scan : Route { override val title = "Scan" }
+    data object Scan : Route { override val title = "Scan"; override val bare = true }
     data object Settings : Route { override val title = "Settings" }
     data object Account : Route { override val title = "Account" }
     data class Transaction(val id: String) : Route {

@@ -54,6 +54,12 @@ fun TextInput(
     imeAction: ImeAction = ImeAction.Done,
     /** Shows dots instead of the characters. */
     password: Boolean = false,
+    /** A password field showing its text (the eye is on): keeps the password keyboard. */
+    passwordKeyboard: Boolean = password,
+    /** Something on the right, such as the show-password eye. */
+    trailing: (@Composable () -> Unit)? = null,
+    /** Taller, for the full-page sign-in forms. */
+    height: androidx.compose.ui.unit.Dp = 50.dp,
 ) {
     val colors = Synchela.colors
     val source = remember { MutableInteractionSource() }
@@ -66,11 +72,11 @@ fun TextInput(
         interactionSource = source,
         visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, imeAction = imeAction, autoCorrectEnabled = !password),
+        keyboardOptions = KeyboardOptions(keyboardType = if (passwordKeyboard) KeyboardType.Password else keyboardType, imeAction = imeAction, autoCorrectEnabled = !passwordKeyboard),
         textStyle = TextStyle(color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.SemiBold, fontFamily = manrope()),
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(height)
             .then(if (focused) Modifier.border(2.dp, colors.accent, shape) else Modifier.border(1.dp, colors.line, shape))
             .clip(shape)
             .background(if (focused) colors.surface else colors.surface2),
@@ -91,6 +97,7 @@ fun TextInput(
                         contentAlignment = Alignment.Center,
                     ) { Glyph("close", colors.ink, size = 18.dp) }
                 }
+                trailing?.invoke()
             }
         },
     )

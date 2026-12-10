@@ -74,6 +74,11 @@ fun LoginScreen(
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var introOpen by rememberSaveable { mutableStateOf(false) }
 
+    if (formOpen) {
+        AuthPage(viewModel, state, onSignedIn, onBack = { formOpen = false })
+        return
+    }
+
     // "Get started" runs the intro first (goal, wallets, salary, privacy, trial), then the
     // sign-up form. Its answers wait on the phone until the account exists.
     if (introOpen) {
@@ -155,41 +160,6 @@ fun LoginScreen(
         }
     }
 
-    if (formOpen) AuthSheet(state, viewModel, onSignedIn) { formOpen = false }
-}
-
-@Composable
-private fun AuthSheet(state: LoginViewModel.State, viewModel: LoginViewModel, onSignedIn: () -> Unit, onDismiss: () -> Unit) {
-    val colors = Synchela.colors
-    val signUp = state.mode == LoginViewModel.Mode.SIGN_UP
-    Sheet(if (signUp) "Create your account" else "Welcome back", onDismiss) {
-        Text(
-            if (signUp) "Free to start. Your data stays yours, and you can delete it any time." else "Sign in to pick up where you left off.",
-            color = colors.ink2, fontSize = Synchela.fontSizes.sm,
-        )
-        state.error?.let { Notice(message = it, tone = NoticeTone.ERROR) }
-        if (signUp) Field("Your name") { TextInput(state.displayName, viewModel::displayName, "e.g. Brian", imeAction = ImeAction.Next) }
-        Field("Email") { TextInput(state.email, viewModel::email, "you@example.com", keyboardType = KeyboardType.Email, imeAction = ImeAction.Next) }
-        Field("Password") {
-            TextInput(state.password, viewModel::password, "", password = true)
-            if (signUp) Text("At least 12 characters.", color = colors.ink3, fontSize = Synchela.fontSizes.xs)
-        }
-        PillButton(
-            when {
-                state.submitting -> if (signUp) "Creating account…" else "Signing in…"
-                signUp -> "Create account"
-                else -> "Sign in"
-            },
-            { viewModel.submit(onSignedIn) },
-            Modifier.fillMaxWidth(), height = 52.dp,
-            enabled = state.canSubmit && !state.submitting,
-        )
-        PillButton(
-            if (signUp) "I already have an account" else "Create an account",
-            viewModel::switchMode,
-            Modifier.fillMaxWidth(), style = ButtonStyle.SOFT,
-        )
-    }
 }
 
 private data class WalletCard(val name: String, val kind: String, val amount: String, val tail: String, val brush: Brush)

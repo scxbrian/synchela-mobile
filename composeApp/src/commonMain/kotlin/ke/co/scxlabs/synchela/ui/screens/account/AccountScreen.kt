@@ -76,6 +76,15 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
     val colors = Synchela.colors
     val toast = LocalToast.current
     val me = session ?: return
+    var verifying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (verifying) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { verifying = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            ke.co.scxlabs.synchela.ui.screens.auth.VerifyEmailPage(me.email, codeAlreadySent = false, onVerified = { verifying = false }, onLater = { verifying = false })
+        }
+    }
     val name = me.displayName?.takeIf { it.isNotBlank() } ?: me.email.substringBefore('@')
     val systemDark = isSystemInDarkTheme()
     val dark = when (mode) { ThemeMode.SYSTEM -> systemDark; ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
@@ -151,6 +160,13 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
             Column {
                 HubLabel("Security & Account")
                 HubMenu {
+                    if (!me.emailVerified) {
+                        HubRow(
+                            "Verify your email", "We'll send a 6-digit code to ${me.email}", glyph = "mail",
+                            onClick = { verifying = true },
+                            trailing = { StatusChip("UNVERIFIED") },
+                        )
+                    }
                     HubRow("Change Password", "Update your SyncHela login password", glyph = "lock", onClick = { viewModel.open(AccountSheet.PASSWORD) })
                     LockSettings()
                     HubRow("Sign Out", "End your current session on this device", glyph = "logout", onClick = { viewModel.open(AccountSheet.SIGN_OUT) }, trailing = null)

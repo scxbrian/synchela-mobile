@@ -29,7 +29,13 @@ import ke.co.scxlabs.synchela.ui.theme.Synchela
 /** The web's #sheet: a bottom sheet with a bold title and Close, then its content. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Sheet(
+    title: String,
+    onDismiss: () -> Unit,
+    /** Pinned under the scrolling part, so the main action never scrolls out of reach. */
+    footer: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val colors = Synchela.colors
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -38,7 +44,8 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
         shape = RoundedCornerShape(topStart = Synchela.shapes.card, topEnd = Synchela.shapes.card),
     ) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Synchela.space.s5).padding(bottom = Synchela.space.s6).imePadding(),
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Synchela.space.s5)
+                .padding(bottom = if (footer == null) Synchela.space.s6 else Synchela.space.s3).then(if (footer == null) Modifier.imePadding() else Modifier),
             verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -46,6 +53,11 @@ fun Sheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope
                 ChipButton("Close", onDismiss)
             }
             content()
+        }
+        if (footer != null) {
+            Box(Modifier.fillMaxWidth().background(colors.surface).padding(horizontal = Synchela.space.s5).padding(top = Synchela.space.s2, bottom = Synchela.space.s5).imePadding()) {
+                footer()
+            }
         }
     }
 }

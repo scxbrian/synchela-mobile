@@ -32,13 +32,19 @@ private val QUICK = listOf(100, 500, 1000, 5000)
  * was saved, so the page underneath can refresh.
  */
 @Composable
-fun EntrySheet(viewModel: EntryViewModel, kind: String, onImport: () -> Unit, onClose: (saved: Boolean) -> Unit) {
+fun EntrySheet(
+    viewModel: EntryViewModel,
+    kind: String,
+    onImport: () -> Unit,
+    onClose: (saved: Boolean) -> Unit,
+    prefill: EntryDraft? = null,
+) {
     val state by viewModel.state.collectAsState()
     val accounts by viewModel.accounts.collectAsState()
     val toast = LocalToast.current
     val d = state.draft
 
-    LaunchedEffect(kind) { viewModel.start(kind) }
+    LaunchedEffect(kind, prefill) { viewModel.start(kind, prefill) }
     LaunchedEffect(state.saved) {
         when (state.saved) {
             Saved.Sent -> toast("Entry saved.")

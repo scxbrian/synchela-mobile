@@ -59,6 +59,15 @@ kotlin {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.biometric)
+            implementation(libs.androidx.credentials)
+            implementation(libs.androidx.credentials.play)
+            implementation(libs.googleid)
+            // Receipt scanner: camera preview/capture, and on-device text + QR reading.
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.view)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.mlkit.text)
+            implementation(libs.mlkit.barcode)
             implementation(libs.kotlinx.coroutines.android)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.sqldelight.android)
@@ -101,6 +110,13 @@ android {
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        // Google's OAuth *web* client id (public, not a secret): native Google sign-in asks for
+        // ID tokens addressed to it, which the API checks. Set synchela.googleWebClientId in
+        // local.properties; empty hides the Google button.
+        val idProps = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${idProps.getProperty("synchela.googleWebClientId") ?: ""}\"")
     }
 
     buildFeatures { compose = true }

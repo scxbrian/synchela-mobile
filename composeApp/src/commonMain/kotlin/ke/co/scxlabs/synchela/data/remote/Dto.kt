@@ -16,6 +16,8 @@ data class UserDto(
     @SerialName("avatar_url") val avatarUrl: String? = null,
     @SerialName("has_password") val hasPassword: Boolean = true,
     val onboarding: OnboardingDto? = null,
+    /** Older servers don't send it: treat the address as fine rather than nag. */
+    @SerialName("email_verified") val emailVerified: Boolean = true,
 )
 
 @Serializable
@@ -353,7 +355,11 @@ data class RuleResultDto(@SerialName("updated_existing_entries") val updatedExis
 
 /** POST /categories/{id}/entries */
 @Serializable
-data class UpdatedDto(val updated: Int = 0)
+data class UpdatedDto(
+    val updated: Int = 0,
+    /** Uncategorised look-alikes (same number, till or shop) the server filed along with them. */
+    @SerialName("similar_moved") val similarMoved: Int = 0,
+)
 
 /** GET /import/providers */
 @Serializable
@@ -381,4 +387,15 @@ data class ImportResultDto(
     val overwritten: Int = 0,
     @SerialName("duplicates_skipped") val duplicatesSkipped: Int = 0,
     @SerialName("failed_rows") val failedRows: Int = 0,
+)
+
+/** POST /import/receipt: what the server made of a receipt's text and QR. */
+@Serializable
+data class ReceiptDto(
+    val merchant: String? = null,
+    @SerialName("total_minor") val totalMinor: Long? = null,
+    @SerialName("vat_minor") val vatMinor: Long? = null,
+    @SerialName("occurred_on") val occurredOn: String? = null,
+    @SerialName("invoice_number") val invoiceNumber: String? = null,
+    @SerialName("qr_url") val qrUrl: String? = null,
 )

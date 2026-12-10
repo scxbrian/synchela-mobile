@@ -53,18 +53,24 @@ class EntryViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** Opens a fresh draft of [kind] ("expense", "income" or "transfer"). */
-    fun start(kind: String) {
+    fun start(kind: String, prefill: EntryDraft? = null) {
         val wallets = wallets()
+        // A scanned receipt with no matching payment was most likely paid in cash.
+        val first = if (prefill != null) wallets.firstOrNull { it.subtype == "cash" } ?: wallets.getOrNull(0) else wallets.getOrNull(0)
         _state.value = EntryUiState(
-            EntryDraft(kind = kind, accountId = wallets.getOrNull(0)?.id.orEmpty(), toAccountId = wallets.getOrNull(1)?.id ?: wallets.getOrNull(0)?.id.orEmpty()),
+            (prefill ?: EntryDraft(kind = kind)).copy(
+                accountId = first?.id.orEmpty(),
+                toAccountId = wallets.getOrNull(1)?.id ?: wallets.getOrNull(0)?.id.orEmpty(),
+            ),
         )
         viewModelScope.launch {
             categories.refreshAccounts()
             // The list may have arrived only now; fill in wallets the draft is still missing.
             val w = wallets()
+            val pick = if (prefill != null) w.firstOrNull { it.subtype == "cash" } ?: w.getOrNull(0) else w.getOrNull(0)
             update { d ->
                 d.copy(
-                    accountId = d.accountId.ifEmpty { w.getOrNull(0)?.id.orEmpty() },
+                    accountId = d.accountId.ifEmpty { pick?.id.orEmpty() },
                     toAccountId = d.toAccountId.ifEmpty { w.getOrNull(1)?.id ?: w.getOrNull(0)?.id.orEmpty() },
                 )
             }

@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,6 +130,18 @@ fun App() {
         }
 
         val name = current.displayName?.takeIf { it.isNotBlank() } ?: current.email.substringBefore('@')
+        // Straight after an email sign-up: the code is already on its way. "Later" moves on;
+        // Account keeps a "Verify your email" row until it's done.
+        var verifyLater by rememberSaveable(current.userId) { mutableStateOf(false) }
+        if (!current.emailVerified && !current.onboarded && !verifyLater) {
+            ke.co.scxlabs.synchela.ui.screens.auth.VerifyEmailPage(
+                email = current.email,
+                codeAlreadySent = true,
+                onVerified = {},
+                onLater = { verifyLater = true },
+            )
+            return@SynchelaTheme
+        }
         if (!current.onboarded) {
             val setup = koinViewModel<ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingViewModel>(
                 key = "onboarding-setup-${current.userId}",
@@ -193,6 +206,7 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
     }
     val refreshHost = remember { ke.co.scxlabs.synchela.ui.components.RefreshHost() }
     var entryKind by remember { mutableStateOf<String?>(null) }
+    var entryPrefill by remember { mutableStateOf<ke.co.scxlabs.synchela.ui.screens.entry.EntryDraft?>(null) }
 
     val toast: (String) -> Unit = { message ->
         scope.launch {
@@ -204,7 +218,8 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
     var proInfo by remember { mutableStateOf(false) }
     val seePlans = { proInfo = true }
 
-    CompositionLocalProvider(LocalToast provides toast, ke.co.scxlabs.synchela.ui.components.LocalRefreshHost provides refreshHost, ke.co.scxlabs.synchela.ui.components.LocalOpenEntry provides { kind: String -> entryKind = kind }) {
+    CompositionLocalProvider(LocalToast provides toast, ke.co.scxlabs.synchela.ui.components.LocalRefreshHost provides refreshHost, ke.co.scxlabs.synchela.ui.components.LocalOpenEntry provides { kind: String -> entryPrefill = null; entryKind = kind },
+        ke.co.scxlabs.synchela.ui.components.LocalOpenDraft provides { draft -> entryPrefill = draft; entryKind = draft.kind }) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -268,9 +283,11 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
             ke.co.scxlabs.synchela.ui.screens.entry.EntrySheet(
                 viewModel = koinViewModel<ke.co.scxlabs.synchela.ui.screens.entry.EntryViewModel>(),
                 kind = kind,
+                prefill = entryPrefill,
                 onImport = { navigator.go(Route.ImportStatement) },
                 onClose = { saved ->
                     entryKind = null
+                    entryPrefill = null
                     if (saved) refreshHost.action?.invoke()
                 },
             )
@@ -347,7 +364,12 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
             onScan = { navigator.go(Route.Scan) },
             onManual = { openEntryFromImport("expense") },
         )
-        Route.Scan -> StubScreen("Scan", "Receipt and QR scanning arrive in a later update.")
+        Route.Scan -> ke.co.scxlabs.synchela.ui.screens.scan.ScanScreen(
+            viewModel = koinViewModel<ke.co.scxlabs.synchela.ui.screens.scan.ScanViewModel>(),
+            onBack = { navigator.back() },
+            onSeePlans = seePlans,
+            onOpenTransaction = { navigator.go(Route.Transaction(it)) },
+        )
         Route.Settings -> SettingsScreen(
             viewModel = koinViewModel<SettingsViewModel>(),
             onBack = { navigator.back() },
