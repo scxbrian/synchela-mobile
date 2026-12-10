@@ -24,12 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import ke.co.scxlabs.synchela.domain.format.Dates
 import ke.co.scxlabs.synchela.ui.components.Notice
 import ke.co.scxlabs.synchela.ui.components.NoticeTone
 import ke.co.scxlabs.synchela.ui.components.TransactionRow
 import ke.co.scxlabs.synchela.ui.theme.Synchela
-import kotlinx.datetime.LocalDate
 
 private val KIND_FILTERS: List<Pair<String?, String>> = listOf(
     null to "All",
@@ -63,13 +61,6 @@ fun LedgerScreen(
                     fontSize = Synchela.fontSizes.xl,
                     fontWeight = FontWeight.Bold,
                 )
-                if (state.query.isBlank()) {
-                    MonthStepper(
-                        anchorDate = state.anchorDate,
-                        onPrev = { viewModel.stepMonth(-1) },
-                        onNext = { viewModel.stepMonth(1) },
-                    )
-                }
             }
         }
 
@@ -120,7 +111,7 @@ fun LedgerScreen(
                     state.searching -> "Searching…"
                     state.refreshing -> "Loading transactions…"
                     state.query.isNotBlank() -> "No transactions matched \"${state.query}\"."
-                    else -> "No transactions recorded for this month."
+                    else -> "No transactions recorded for this period."
                 }
                 Text(
                     text = emptyText,
@@ -145,25 +136,5 @@ fun LedgerScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun MonthStepper(
-    anchorDate: LocalDate,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-) {
-    val colors = Synchela.colors
-    val start = LocalDate(anchorDate.year, anchorDate.monthNumber, 1).toString()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onPrev) { Text("<") }
-        Text(
-            text = Dates.formatMonth(start),
-            color = colors.ink,
-            fontSize = Synchela.fontSizes.sm,
-            fontWeight = FontWeight.SemiBold,
-        )
-        TextButton(onClick = onNext) { Text(">") }
     }
 }

@@ -103,3 +103,62 @@ data class LedgerAccountDto(
 /** POST /transactions — the response the server gives back for a created transaction. */
 @Serializable
 data class CreatedTransactionDto(val id: String? = null)
+
+// ---- GET /budgets ----------------------------------------------------------------------
+
+@Serializable
+data class BudgetItemDto(
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("category_name") val categoryName: String,
+    @SerialName("monthly_limit_minor") val monthlyLimitMinor: Long? = null,
+    /** The monthly limit scaled to the period shown (a week is 12/52 of a month). */
+    @SerialName("limit_minor") val limitMinor: Long? = null,
+    @SerialName("spent_minor") val spentMinor: Long = 0,
+    @SerialName("remaining_minor") val remainingMinor: Long? = null,
+    @SerialName("pct_used") val pctUsed: Double? = null,
+    /** "ok" | "warning" (80%+) | "exceeded" (100%+) | "unbudgeted" */
+    val status: String = "unbudgeted",
+)
+
+/**
+ * The statutory payroll block. On Free it is an empty calculation with `locked = true`; the
+ * same object comes back from PUT /budgets/payroll (without `locked`).
+ */
+@Serializable
+data class PayrollDto(
+    @SerialName("has_payroll") val hasPayroll: Boolean = false,
+    @SerialName("gross_minor") val grossMinor: Long = 0,
+    @SerialName("paye_minor") val payeMinor: Long = 0,
+    @SerialName("shif_minor") val shifMinor: Long = 0,
+    @SerialName("nssf_minor") val nssfMinor: Long = 0,
+    @SerialName("housing_levy_minor") val housingLevyMinor: Long = 0,
+    @SerialName("total_deductions_minor") val totalDeductionsMinor: Long = 0,
+    @SerialName("net_pay_minor") val netPayMinor: Long = 0,
+    @SerialName("effective_tax_rate_pct") val effectiveTaxRatePct: Double = 0.0,
+    val locked: Boolean = false,
+)
+
+@Serializable
+data class UsageLimitDto(
+    val used: Int = 0,
+    val limit: Int? = null,
+    val unlimited: Boolean = true,
+    @SerialName("at_limit") val atLimit: Boolean = false,
+)
+
+@Serializable
+data class BudgetLimitsDto(val budgets: UsageLimitDto? = null)
+
+@Serializable
+data class BudgetsDto(
+    val granularity: String,
+    @SerialName("period_label") val periodLabel: String = "",
+    @SerialName("period_start") val periodStart: String,
+    @SerialName("period_end") val periodEnd: String,
+    @SerialName("total_budget_minor") val totalBudgetMinor: Long = 0,
+    @SerialName("total_spent_minor") val totalSpentMinor: Long = 0,
+    @SerialName("total_remaining_minor") val totalRemainingMinor: Long = 0,
+    val budgets: List<BudgetItemDto> = emptyList(),
+    val payroll: PayrollDto? = null,
+    val limits: BudgetLimitsDto? = null,
+)

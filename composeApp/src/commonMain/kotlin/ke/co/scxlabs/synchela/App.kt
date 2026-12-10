@@ -16,6 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ke.co.scxlabs.synchela.core.network.ApiClient
+import ke.co.scxlabs.synchela.core.network.AppLinks
+import ke.co.scxlabs.synchela.domain.period.PeriodStore
+import ke.co.scxlabs.synchela.ui.components.PeriodNavigator
+import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsScreen
+import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsViewModel
+import androidx.compose.ui.platform.LocalUriHandler
 import ke.co.scxlabs.synchela.data.repository.AuthRepository
 import ke.co.scxlabs.synchela.ui.components.Glyph
 import ke.co.scxlabs.synchela.ui.components.StubScreen
@@ -68,6 +74,9 @@ fun App() {
 private fun Shell(navigator: Navigator) {
     val colors = Synchela.colors
     val route = navigator.current
+    val periods = koinInject<PeriodStore>()
+    val links = koinInject<AppLinks>()
+    val uriHandler = LocalUriHandler.current
 
     Scaffold(
         containerColor = colors.bg,
@@ -91,7 +100,9 @@ private fun Shell(navigator: Navigator) {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().background(colors.bg).padding(padding)) {
+        Column(Modifier.fillMaxSize().background(colors.bg).padding(padding)) {
+          if (route.months) PeriodNavigator(store = periods)
+          Box(Modifier.fillMaxSize()) {
             when (route) {
                 Route.Overview -> OverviewScreen(
                     viewModel = koinViewModel<OverviewViewModel>(),
@@ -102,7 +113,10 @@ private fun Shell(navigator: Navigator) {
                     onOpenTransaction = { navigator.go(Route.Transaction(it)) },
                 )
                 Route.Insights -> StubScreen("Insights", "Channels, categories and wallets, from GET /insights.")
-                Route.Budgets -> StubScreen("Budgets", "Monthly category limits, from GET /budgets.")
+                Route.Budgets -> BudgetsScreen(
+                    viewModel = koinViewModel<BudgetsViewModel>(),
+                    onSeePlans = { uriHandler.openUri(links.plans) },
+                )
                 Route.Categories -> StubScreen("Categories", "Recategorise and merge, from /categories.")
                 is Route.Transaction -> TransactionDetailScreen(
                     transactionId = route.id,
@@ -115,6 +129,7 @@ private fun Shell(navigator: Navigator) {
                 Route.Account -> StubScreen("Account", "Profile and reconciliation.")
                 Route.Login, Route.Onboarding -> Column { }
             }
+          }
         }
     }
 }

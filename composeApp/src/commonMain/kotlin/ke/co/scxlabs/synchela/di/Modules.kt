@@ -5,6 +5,11 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import ke.co.scxlabs.synchela.core.network.ApiClient
+import ke.co.scxlabs.synchela.core.network.AppLinks
+import ke.co.scxlabs.synchela.data.repository.BudgetsRepository
+import ke.co.scxlabs.synchela.domain.period.PeriodStore
+import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsViewModel
+import ke.co.scxlabs.synchela.core.network.platformHttpClient
 import ke.co.scxlabs.synchela.core.sync.SyncEngine
 import ke.co.scxlabs.synchela.data.local.createDatabase
 import ke.co.scxlabs.synchela.data.remote.SynchelaApi
@@ -23,8 +28,8 @@ import org.koin.dsl.module
 expect val platformModule: Module
 
 fun appModule(apiBase: String): Module = module {
-    single {
-        HttpClient {
+    single<HttpClient> {
+        platformHttpClient {
             expectSuccess = false
             install(ContentNegotiation) { json(ApiClient.DefaultJson) }
             install(HttpTimeout) {
@@ -35,17 +40,21 @@ fun appModule(apiBase: String): Module = module {
         }
     }
     single { ApiClient(http = get(), baseUrl = apiBase, tokens = get()) }
+    single { AppLinks(apiBase) }
+    single { PeriodStore() }
     single { SynchelaApi(get()) }
     single { createDatabase(get()) }
 
     single { OverviewRepository(db = get(), api = get()) }
     single { LedgerRepository(db = get(), api = get()) }
+    single { BudgetsRepository(db = get(), api = get()) }
     single { SyncEngine(db = get(), api = get()) }
     single { AuthRepository(api = get(), tokens = get(), db = get(), device = get()) }
 
     viewModelOf(::LoginViewModel)
     viewModelOf(::OverviewViewModel)
     viewModelOf(::LedgerViewModel)
+    viewModelOf(::BudgetsViewModel)
 }
 
 fun initKoin(apiBase: String, extra: KoinApplication.() -> Unit = {}) = startKoin {

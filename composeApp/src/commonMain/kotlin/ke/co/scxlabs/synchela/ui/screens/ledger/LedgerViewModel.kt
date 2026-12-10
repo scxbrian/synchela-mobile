@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.scxlabs.synchela.core.network.ApiError
 import ke.co.scxlabs.synchela.core.sync.SyncEngine
-import ke.co.scxlabs.synchela.core.time.Nairobi
+import ke.co.scxlabs.synchela.domain.period.PeriodStore
+import kotlinx.coroutines.flow.drop
 import ke.co.scxlabs.synchela.data.repository.LedgerRepository
 import ke.co.scxlabs.synchela.domain.model.LedgerTransaction
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,13 +18,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
-import kotlinx.datetime.plus
 
 data class LedgerUiState(
-    val anchorDate: LocalDate = Nairobi.today(),
     val kindFilter: String? = null,
     val query: String = "",
     val transactions: List<LedgerTransaction> = emptyList(),
@@ -36,9 +32,11 @@ data class LedgerUiState(
 class LedgerViewModel(
     private val repository: LedgerRepository,
     private val sync: SyncEngine,
+    private val periods: PeriodStore,
 ) : ViewModel() {
 
-    private val anchorFlow = MutableStateFlow(Nairobi.today())
+    /** The app-wide period from the navigator above the screen. */
+    private val periodFlow = periods.period
     private val _state = MutableStateFlow(LedgerUiState())
     val state: StateFlow<LedgerUiState> = _state.asStateFlow()
 
@@ -46,8 +44,8 @@ class LedgerViewModel(
     private var searchJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val monthFlow = anchorFlow.flatMapLatest { date ->
-        repository.observe("month", date.toString())
+    private val monthFlow = periodFlow.flatMapLatest { p ->
+        repository.observe(p.granularity, p.anchorIso)
     }
 
     init {
@@ -59,18 +57,13 @@ class LedgerViewModel(
                 }
             }
         }
-        refresh()
-    }
-
-    fun stepMonth(delta: Int) {
-        val next = if (delta >= 0) {
-            anchorFlow.value.plus(delta, DateTimeUnit.MONTH)
-        } else {
-            anchorFlow.value.minus(-delta, DateTimeUnit.MONTH)
+        viewModelScope.launch {
+            periodFlow.drop(1).collectLatest {
+                _state.update { it.copy(error = null) }
+                if (_state.value.query.isBlank()) refresh()
+            }
         }
-        anchorFlow.value = next
-        _state.update { it.copy(anchorDate = next, error = null) }
-        if (_state.value.query.isBlank()) refresh()
+        refresh()
     }
 
     fun setKindFilter(kind: String?) {
@@ -128,11 +121,11 @@ class LedgerViewModel(
     }
 
     fun refresh() {
-        val anchor = anchorFlow.value.toString()
+        val p = periodFlow.value
         _state.update { it.copy(refreshing = true) }
         viewModelScope.launch {
             runCatching { sync.drain() }
-            repository.refresh("month", anchor)
+            repository.refresh(p.granularity, p.anchorIso)
                 .onSuccess {
                     _state.update { it.copy(refreshing = false, error = null, offline = false) }
                 }

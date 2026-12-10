@@ -90,6 +90,25 @@ class SynchelaApi(private val client: ApiClient) {
 
     suspend fun accounts(): AccountsDto = client.get("/accounts", AccountsDto.serializer())
 
+    suspend fun budgets(granularity: String, anchorDate: String): BudgetsDto =
+        client.get(
+            "/budgets",
+            BudgetsDto.serializer(),
+            mapOf("granularity" to granularity, "date" to anchorDate),
+        )
+
+    // ---- budgets and salary (online only: a limit is a setting, not a ledger write) -----
+    suspend fun setBudget(categoryId: String, limitMinor: Long) {
+        client.put("/budgets/$categoryId", JsonObject.serializer(), buildJsonObject { put("limit_minor", limitMinor) })
+    }
+
+    suspend fun removeBudget(categoryId: String) {
+        client.delete("/budgets/$categoryId")
+    }
+
+    suspend fun setPayroll(grossMinor: Long): PayrollDto =
+        client.put("/budgets/payroll", PayrollDto.serializer(), buildJsonObject { put("gross_minor", grossMinor) })
+
     // ---- writes (replayed from the outbox) -----------------------------------------------
     suspend fun createTransaction(payload: JsonObject): CreatedTransactionDto =
         client.post("/transactions", CreatedTransactionDto.serializer(), payload)

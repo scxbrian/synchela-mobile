@@ -4,7 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.scxlabs.synchela.core.network.ApiError
 import ke.co.scxlabs.synchela.core.sync.SyncEngine
-import ke.co.scxlabs.synchela.core.time.Nairobi
+import ke.co.scxlabs.synchela.domain.period.PeriodStore
+import kotlinx.coroutines.flow.drop
 import ke.co.scxlabs.synchela.data.repository.OverviewRepository
 import ke.co.scxlabs.synchela.domain.model.Loaded
 import ke.co.scxlabs.synchela.domain.model.Overview
@@ -25,13 +26,11 @@ import kotlinx.coroutines.launch
 class OverviewViewModel(
     private val repository: OverviewRepository,
     private val sync: SyncEngine,
+    private val periods: PeriodStore,
 ) : ViewModel() {
 
-    data class Period(val granularity: String, val anchorDate: String)
-
-    private val period = MutableStateFlow(
-        Period(granularity = "month", anchorDate = Nairobi.today().toString()),
-    )
+    /** The app-wide period (the navigator above the screen), as the API's two parameters. */
+    private val period = periods.period
 
     private val _state = MutableStateFlow(Loaded<Overview>())
     val state: StateFlow<Loaded<Overview>> = _state.asStateFlow()
@@ -39,7 +38,7 @@ class OverviewViewModel(
     val pendingWrites = sync.pendingCount
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val cached = period.flatMapLatest { repository.observe(it.granularity, it.anchorDate) }
+    private val cached = period.flatMapLatest { repository.observe(it.granularity, it.anchorIso) }
 
     init {
         viewModelScope.launch {
@@ -52,11 +51,8 @@ class OverviewViewModel(
                 _state.update { it.copy(syncedAtMillis = at) }
             }
         }
-        refresh()
-    }
-
-    fun show(granularity: String, anchorDate: String) {
-        period.value = Period(granularity, anchorDate)
+        // A new period from the navigator: show its cache at once, then refresh it.
+        viewModelScope.launch { period.drop(1).collectLatest { refresh() } }
         refresh()
     }
 
@@ -68,7 +64,7 @@ class OverviewViewModel(
             // or the totals would arrive without their newest entry in them.
             runCatching { sync.drain() }
 
-            val error = repository.refresh(current.granularity, current.anchorDate)
+            val error = repository.refresh(current.granularity, current.anchorIso)
             _state.update {
                 it.copy(
                     refreshing = false,

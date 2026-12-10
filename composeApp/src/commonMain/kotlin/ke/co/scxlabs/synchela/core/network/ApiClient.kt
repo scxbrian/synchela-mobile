@@ -58,6 +58,12 @@ suspend fun <T> patch(
     body: JsonObject? = null,
 ): T = decode(exchange(HttpMethod.Patch, path, emptyMap(), body), serializer)
 
+suspend fun <T> put(
+    path: String,
+    serializer: DeserializationStrategy<T>,
+    body: JsonObject,
+): T = decode(exchange(HttpMethod.Put, path, emptyMap(), body), serializer)
+
 /** DELETE, used to revoke this device's own token on sign-out. */
 suspend fun delete(path: String) {
     exchange(HttpMethod.Delete, path, emptyMap(), null)
