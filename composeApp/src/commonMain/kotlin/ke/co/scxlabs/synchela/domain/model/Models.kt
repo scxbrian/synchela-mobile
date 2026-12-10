@@ -47,6 +47,21 @@ data class Overview(
     val previous: Flows?,
     val accounts: List<AccountSummary>,
     val recent: List<LedgerTransaction>,
+    /** What the stat cards compare against ("vs 1–10 Nov"); null for all time. */
+    val previousFrom: String? = null,
+    val previousTo: String? = null,
+    val payroll: PayrollSummary? = null,
+    /** Net movement per account id across the recent entries: the tiles' ↑ / ↓. */
+    val accountDeltas: Map<String, Long> = emptyMap(),
+)
+
+/** Home's Net Pay and Deductions pills. [locked] is the Free plan. */
+data class PayrollSummary(
+    val locked: Boolean,
+    val hasPayroll: Boolean,
+    val netPayMinor: Long,
+    val totalDeductionsMinor: Long,
+    val effectiveTaxRatePct: Double,
 )
 
 /**

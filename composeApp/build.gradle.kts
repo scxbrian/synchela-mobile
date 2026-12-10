@@ -1,3 +1,5 @@
+import java.util.Properties
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -79,6 +81,12 @@ sqldelight {
     }
 }
 
+
+compose.resources {
+    // A fixed package, so code imports ke.co.scxlabs.synchela.resources.Res wherever it is built.
+    packageOfResClass = "ke.co.scxlabs.synchela.resources"
+}
+
 android {
     namespace = "ke.co.scxlabs.synchela"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
@@ -98,9 +106,14 @@ android {
 
     buildTypes {
         debug {
-            // Points at the host machine's API during development. 10.0.2.2 is the emulator's
-            // route to the host; a real device needs the Tailscale name instead.
-            buildConfigField("String", "API_BASE", "\"http://10.0.2.2:8001\"")
+            // Which API a debug build talks to. Set `synchela.apiBase=https://...` in
+            // local.properties (per machine, never committed) to use the live server; without
+            // it, 10.0.2.2:8001 is the emulator's route to an API running on this computer.
+            val localProps = Properties().apply {
+                rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+            }
+            val debugApi = localProps.getProperty("synchela.apiBase") ?: "http://10.0.2.2:8001"
+            buildConfigField("String", "API_BASE", "\"$debugApi\"")
             isMinifyEnabled = false
         }
         release {

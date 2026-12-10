@@ -7,6 +7,12 @@ import io.ktor.serialization.kotlinx.json.json
 import ke.co.scxlabs.synchela.core.network.ApiClient
 import ke.co.scxlabs.synchela.core.network.AppLinks
 import ke.co.scxlabs.synchela.data.repository.BudgetsRepository
+import ke.co.scxlabs.synchela.data.local.JsonCache
+import ke.co.scxlabs.synchela.data.repository.CategoriesRepository
+import ke.co.scxlabs.synchela.data.repository.InsightsRepository
+import ke.co.scxlabs.synchela.ui.screens.categories.CategoriesViewModel
+import ke.co.scxlabs.synchela.ui.screens.categories.CategoryDetailViewModel
+import ke.co.scxlabs.synchela.ui.screens.insights.InsightsViewModel
 import ke.co.scxlabs.synchela.domain.period.PeriodStore
 import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsViewModel
 import ke.co.scxlabs.synchela.core.network.platformHttpClient
@@ -23,6 +29,7 @@ import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
+import ke.co.scxlabs.synchela.core.prefs.ThemePreference
 import org.koin.dsl.module
 
 expect val platformModule: Module
@@ -40,14 +47,18 @@ fun appModule(apiBase: String): Module = module {
         }
     }
     single { ApiClient(http = get(), baseUrl = apiBase, tokens = get()) }
-    single { AppLinks(apiBase) }
+    single { AppLinks() }
     single { PeriodStore() }
     single { SynchelaApi(get()) }
     single { createDatabase(get()) }
 
-    single { OverviewRepository(db = get(), api = get()) }
+    single { OverviewRepository(db = get(), api = get(), cache = get()) }
+    single { ThemePreference(get()) }
     single { LedgerRepository(db = get(), api = get()) }
     single { BudgetsRepository(db = get(), api = get()) }
+    single { JsonCache(get()) }
+    single { InsightsRepository(cache = get(), api = get()) }
+    single { CategoriesRepository(cache = get(), api = get()) }
     single { SyncEngine(db = get(), api = get()) }
     single { AuthRepository(api = get(), tokens = get(), db = get(), device = get()) }
 
@@ -55,6 +66,9 @@ fun appModule(apiBase: String): Module = module {
     viewModelOf(::OverviewViewModel)
     viewModelOf(::LedgerViewModel)
     viewModelOf(::BudgetsViewModel)
+    viewModelOf(::InsightsViewModel)
+    viewModelOf(::CategoriesViewModel)
+    viewModelOf(::CategoryDetailViewModel)
 }
 
 fun initKoin(apiBase: String, extra: KoinApplication.() -> Unit = {}) = startKoin {

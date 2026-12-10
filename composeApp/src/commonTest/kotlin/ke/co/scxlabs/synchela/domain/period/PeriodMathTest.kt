@@ -34,7 +34,7 @@ class PeriodMathTest {
 
     @Test
     fun labelsMatchTheWeb() {
-        assertEquals("December 2026", PeriodMath.label(Period("month", today), today))
+        assertEquals("December", PeriodMath.label(Period("month", today), today))
         assertEquals("Today", PeriodMath.label(Period("day", today), today))
         assertEquals("Yesterday", PeriodMath.label(Period("day", LocalDate(2026, 12, 9)), today))
         assertEquals("This week", PeriodMath.label(Period("week", today), today))

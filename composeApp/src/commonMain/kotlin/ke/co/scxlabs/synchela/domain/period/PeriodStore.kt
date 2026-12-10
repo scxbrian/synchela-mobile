@@ -49,7 +49,7 @@ object PeriodMath {
         return when (period.granularity) {
             "all" -> "All time"
             "year" -> a.year.toString()
-            "month" -> Dates.formatMonth(Dates.monthOf(a))
+            "month" -> Dates.monthName(Dates.monthOf(a))
             "day" -> when (a) {
                 today -> "Today"
                 today.plus(-1, DateTimeUnit.DAY) -> "Yesterday"

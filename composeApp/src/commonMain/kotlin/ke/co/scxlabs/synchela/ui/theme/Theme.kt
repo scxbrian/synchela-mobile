@@ -10,7 +10,15 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import ke.co.scxlabs.synchela.resources.Res
+import ke.co.scxlabs.synchela.resources.manrope_bold
+import ke.co.scxlabs.synchela.resources.manrope_extrabold
+import ke.co.scxlabs.synchela.resources.manrope_medium
+import ke.co.scxlabs.synchela.resources.manrope_regular
+import ke.co.scxlabs.synchela.resources.manrope_semibold
+import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.sp
 
 /**
@@ -70,20 +78,40 @@ fun SynchelaTheme(
 }
 
 /**
- * Manrope, once the font files are in composeApp/src/commonMain/composeResources/font. Until
- * then this is the platform's own sans, which is close enough to build against and wrong
- * enough to notice.
+ * Manrope, the web's font: static weights cut from the web's own variable font file
+ * (docs/gen_font.py). Every Material text style uses it, so a Text with no style still matches.
  */
+@Composable
+fun manrope(): FontFamily = FontFamily(
+    Font(Res.font.manrope_regular, FontWeight.Normal),
+    Font(Res.font.manrope_medium, FontWeight.Medium),
+    Font(Res.font.manrope_semibold, FontWeight.SemiBold),
+    Font(Res.font.manrope_bold, FontWeight.Bold),
+    Font(Res.font.manrope_extrabold, FontWeight.ExtraBold),
+)
+
 @Composable
 private fun synchelaTypography(): Typography {
     val sizes = SynchelaFontSizes()
+    val family = manrope()
+    val base = Typography()
+    fun TextStyle.m() = copy(fontFamily = family)
     return Typography(
-        displaySmall = TextStyle(fontSize = sizes.xxl, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.5).sp),
-        headlineSmall = TextStyle(fontSize = sizes.xl, fontWeight = FontWeight.Bold),
-        titleMedium = TextStyle(fontSize = sizes.lg, fontWeight = FontWeight.SemiBold),
-        bodyLarge = TextStyle(fontSize = sizes.base, fontWeight = FontWeight.Normal),
-        bodyMedium = TextStyle(fontSize = sizes.sm, fontWeight = FontWeight.Normal),
-        labelSmall = TextStyle(fontSize = sizes.xs, fontWeight = FontWeight.Medium),
+        displayLarge = base.displayLarge.m(),
+        displayMedium = base.displayMedium.m(),
+        displaySmall = TextStyle(fontFamily = family, fontSize = sizes.xxl, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.9).sp),
+        headlineLarge = base.headlineLarge.m(),
+        headlineMedium = base.headlineMedium.m(),
+        headlineSmall = TextStyle(fontFamily = family, fontSize = sizes.xl, fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.m(),
+        titleMedium = TextStyle(fontFamily = family, fontSize = sizes.lg, fontWeight = FontWeight.ExtraBold),
+        titleSmall = base.titleSmall.m(),
+        bodyLarge = TextStyle(fontFamily = family, fontSize = sizes.base, fontWeight = FontWeight.Medium),
+        bodyMedium = TextStyle(fontFamily = family, fontSize = sizes.sm, fontWeight = FontWeight.Medium),
+        bodySmall = base.bodySmall.m(),
+        labelLarge = TextStyle(fontFamily = family, fontSize = sizes.base, fontWeight = FontWeight.Bold),
+        labelMedium = base.labelMedium.m(),
+        labelSmall = TextStyle(fontFamily = family, fontSize = sizes.xs, fontWeight = FontWeight.SemiBold),
     )
 }
 

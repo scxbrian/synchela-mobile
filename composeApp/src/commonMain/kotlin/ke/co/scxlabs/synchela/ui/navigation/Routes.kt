@@ -33,7 +33,7 @@ sealed interface Route {
         override val title = "Transaction"
         override val bare = true
     }
-    data class Category(val name: String) : Route {
+    data class Category(val id: String, val name: String) : Route {
         override val title = "Category"
         override val bare = true
     }

@@ -60,8 +60,8 @@ fun BudgetsScreen(
     val data = state.data
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.bg),
-        contentPadding = PaddingValues(Synchela.space.s4),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = ke.co.scxlabs.synchela.ui.components.screenPadding(),
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
     ) {
         if (state.error != null) {

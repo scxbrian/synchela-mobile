@@ -9,6 +9,11 @@ import ke.co.scxlabs.synchela.data.remote.SynchelaApi
 import ke.co.scxlabs.synchela.domain.format.Periods
 import ke.co.scxlabs.synchela.db.SynchelaDatabase
 import ke.co.scxlabs.synchela.domain.model.Overview
+import ke.co.scxlabs.synchela.domain.model.PayrollSummary
+import ke.co.scxlabs.synchela.data.local.JsonCache
+import ke.co.scxlabs.synchela.data.remote.PayrollDto
+import ke.co.scxlabs.synchela.data.remote.TransactionDto
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -23,9 +28,24 @@ import kotlinx.coroutines.flow.map
  * roll-up rules (what counts as liquid, what counts as saved, which rows are excluded) live
  * in one place, and an offline screen that recomputed them would quietly disagree.
  */
+/**
+ * The parts of the overview response that have no column in the overview table. Kept as JSON
+ * beside it, so adding them needed no database migration.
+ */
+@Serializable
+data class OverviewExtras(
+    val previousFrom: String? = null,
+    val previousTo: String? = null,
+    val payroll: PayrollDto? = null,
+    val accountDeltas: Map<String, Long> = emptyMap(),
+    /** Account ids in order of most recent activity, the order the web shows the tiles in. */
+    val accountOrder: List<String> = emptyList(),
+)
+
 class OverviewRepository(
     private val db: SynchelaDatabase,
     private val api: SynchelaApi,
+    private val cache: JsonCache,
 ) {
     fun periodKey(granularity: String, anchorDate: String) = Periods.key(granularity, anchorDate)
 
@@ -41,11 +61,29 @@ class OverviewRepository(
             .asFlow()
             .mapToList(Dispatchers.Default)
 
-        return combine(snapshot, accounts, recent) { row, accountRows, recentRows ->
+        val extras = cache.observe(extrasKey(key), OverviewExtras.serializer())
+
+        return combine(snapshot, accounts, recent, extras) { row, accountRows, recentRows, extra ->
             row?.toDomain(
                 accounts = accountRows.map { it.toDomain() },
                 recent = recentRows.map { it.toDomain() },
-            )
+            )?.copy(
+                previousFrom = extra?.previousFrom,
+                previousTo = extra?.previousTo,
+                payroll = extra?.payroll?.let {
+                    PayrollSummary(
+                        locked = it.locked,
+                        hasPayroll = it.hasPayroll && it.grossMinor > 0,
+                        netPayMinor = it.netPayMinor,
+                        totalDeductionsMinor = it.totalDeductionsMinor,
+                        effectiveTaxRatePct = it.effectiveTaxRatePct,
+                    )
+                },
+                accountDeltas = extra?.accountDeltas.orEmpty(),
+            )?.let { overview ->
+                val rank = extra?.accountOrder.orEmpty().withIndex().associate { (i, id) -> id to i }
+                overview.copy(accounts = overview.accounts.sortedBy { rank[it.id] ?: Int.MAX_VALUE })
+            }
         }
     }
 
@@ -113,6 +151,19 @@ class OverviewRepository(
             }
             db.syncQueries.putState(SYNC_KEY_OVERVIEW, syncedAt.toString(), syncedAt)
         }
+        cache.put(
+            extrasKey(key),
+            OverviewExtras.serializer(),
+            OverviewExtras(
+                previousFrom = fetched.previousPeriod?.from,
+                previousTo = fetched.previousPeriod?.to,
+                payroll = fetched.payroll,
+                accountDeltas = accountDeltas(fetched.recentTransactions),
+                accountOrder = fetched.recentTransactions
+                    .flatMap { listOfNotNull(it.account?.id, it.toAccount?.id) }
+                    .distinct(),
+            ),
+        )
         return null
     }
 
@@ -121,7 +172,33 @@ class OverviewRepository(
         .mapToOneOrNull(Dispatchers.Default)
         .map { it?.state_value?.toLongOrNull() }
 
+    private fun extrasKey(periodKey: String) = "overview.extras:$periodKey"
+
     companion object {
+        /**
+         * The web's computeAccountDeltas: each recent entry's effect on its account(s), fees
+         * included, summed per account. Only the sign is shown.
+         */
+        fun accountDeltas(transactions: List<TransactionDto>): Map<String, Long> {
+            val deltas = mutableMapOf<String, Long>()
+            fun add(id: String?, delta: Long) {
+                if (id != null) deltas[id] = (deltas[id] ?: 0L) + delta
+            }
+            transactions.forEach { tx ->
+                val amount = tx.amountMinor
+                val fee = tx.feeMinor
+                when (tx.kind) {
+                    "income" -> add(tx.account?.id, amount - fee)
+                    "expense" -> add(tx.account?.id, -(amount + fee))
+                    "transfer" -> {
+                        add(tx.account?.id, -(amount + fee))
+                        add(tx.toAccount?.id, amount)
+                    }
+                }
+            }
+            return deltas
+        }
+
         const val RECENT_LIMIT = 5L
         const val SYNC_KEY_OVERVIEW = "overview.synced_at"
     }

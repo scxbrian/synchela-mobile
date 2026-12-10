@@ -1,48 +1,97 @@
 package ke.co.scxlabs.synchela.ui.screens.overview
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ke.co.scxlabs.synchela.domain.format.Dates
+import ke.co.scxlabs.synchela.domain.format.Delta
 import ke.co.scxlabs.synchela.domain.format.Money
+import ke.co.scxlabs.synchela.domain.model.AccountSummary
 import ke.co.scxlabs.synchela.domain.model.Overview
-import ke.co.scxlabs.synchela.ui.components.MoneyText
+import ke.co.scxlabs.synchela.domain.model.PayrollSummary
+import ke.co.scxlabs.synchela.domain.period.PeriodStore
+import ke.co.scxlabs.synchela.ui.components.Card
+import ke.co.scxlabs.synchela.ui.components.CardHead
+import ke.co.scxlabs.synchela.ui.components.ChangeChip
+import ke.co.scxlabs.synchela.ui.components.Depth
+import ke.co.scxlabs.synchela.ui.components.Glyph
+import ke.co.scxlabs.synchela.ui.components.IconTile
+import ke.co.scxlabs.synchela.ui.components.LocalToast
 import ke.co.scxlabs.synchela.ui.components.Notice
 import ke.co.scxlabs.synchela.ui.components.NoticeTone
-import ke.co.scxlabs.synchela.ui.components.StatCard
+import ke.co.scxlabs.synchela.ui.components.PeriodRow
+import ke.co.scxlabs.synchela.ui.components.RowDivider
 import ke.co.scxlabs.synchela.ui.components.TransactionRow
+import ke.co.scxlabs.synchela.ui.components.pressable
+import ke.co.scxlabs.synchela.ui.components.surface
 import ke.co.scxlabs.synchela.ui.theme.Synchela
 
+/** Where Home's buttons lead; the shell owns navigation. */
+class HomeActions(
+    val openTransaction: (String) -> Unit,
+    val openLedger: () -> Unit,
+    val openInsights: () -> Unit,
+    val openBudgets: () -> Unit,
+    val openScan: () -> Unit,
+    val seePlans: () -> Unit,
+)
+
+/** Home, laid out as the web's js/views/overview.js. */
 @Composable
 fun OverviewScreen(
     viewModel: OverviewViewModel,
-    onOpenTransaction: (String) -> Unit,
+    periods: PeriodStore,
+    actions: HomeActions,
+    contentPadding: PaddingValues,
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.state.collectAsState()
     val pending by viewModel.pendingWrites.collectAsState(initial = 0)
-    val colors = Synchela.colors
+    val period by periods.period.collectAsState()
     val overview = state.data
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val space = Synchela.space
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(colors.bg),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(Synchela.space.s4),
-        verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(space.s4),
     ) {
         if (state.error != null) {
             item {
@@ -57,8 +106,7 @@ fun OverviewScreen(
         if (pending > 0) {
             item {
                 Notice(
-                    message = if (pending == 1) "1 entry waiting to be sent."
-                    else "$pending entries waiting to be sent.",
+                    message = if (pending == 1) "1 entry waiting to be sent." else "$pending entries waiting to be sent.",
                     tone = NoticeTone.INFO,
                 )
             }
@@ -69,137 +117,434 @@ fun OverviewScreen(
             return@LazyColumn
         }
 
-        item { HeroCard(overview) }
-        item { SummaryTiles(overview) }
-        item { AccountList(overview) }
+        val selected = overview.accounts.firstOrNull { it.id == selectedId }
+        item { Hero(overview, selected, onReset = { selectedId = null }, actions = actions) }
+        item {
+            Accounts(
+                overview = overview,
+                selectedId = selectedId,
+                showAll = showAll,
+                onToggleAll = { showAll = !showAll },
+                onSelect = { id -> selectedId = if (selectedId == id) null else id },
+            )
+        }
+        item { PeriodRow(periods) }
+        overview.payroll?.let { payroll -> item { PayrollPills(payroll, actions) } }
+        item { SummaryGrid(overview, period.granularity, period.anchor.toString()) }
+        item { Recent(overview, actions) }
+    }
+}
 
-        if (overview.recent.isNotEmpty()) {
-            item {
+// ---------- Hero ----------
+
+@Composable
+private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> Unit, actions: HomeActions) {
+    val colors = Synchela.colors
+    val space = Synchela.space
+    val toast = LocalToast.current
+    val liquid = overview.accounts.count { it.type != "savings" }
+    val savings = overview.accounts.count { it.type == "savings" }
+    val shape = RoundedCornerShape(Synchela.shapes.card)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .surface(shape, fill = colors.heroEnd, depth = Depth.NAV)
+            .background(colors.heroBrush),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = space.s5, end = space.s5, top = space.s5, bottom = space.s4),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(space.s3),
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = "Recent",
-                    color = colors.ink2,
+                    text = if (selected != null) "${selected.name} balance" else "Available balance",
+                    color = colors.heroSub,
                     fontSize = Synchela.fontSizes.sm,
                     fontWeight = FontWeight.SemiBold,
                 )
+                Text(
+                    text = Money.format(selected?.balanceMinor ?: overview.totalBalanceMinor, cents = false),
+                    color = colors.heroInk,
+                    fontSize = Synchela.fontSizes.xxl,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.9).sp,
+                    modifier = Modifier.padding(top = space.s1),
+                    maxLines = 1,
+                )
             }
-            items(overview.recent, key = { it.id }) { transaction ->
-                TransactionRow(
-                    transaction = transaction,
-                    onClick = { onOpenTransaction(transaction.id) },
+            val pillText = if (selected != null) "All wallets ✕" else "$liquid liquid ${if (liquid == 1) "wallet" else "wallets"}"
+            Text(
+                text = pillText,
+                color = colors.heroInk,
+                fontSize = Synchela.fontSizes.xs,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(Synchela.shapes.pill))
+                    .background(Color.White.copy(alpha = 0.18f))
+                    .then(if (selected != null) Modifier.pressable(onClick = onReset) else Modifier)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = space.s4, end = space.s4, bottom = space.s4),
+            horizontalArrangement = Arrangement.spacedBy(space.s2),
+        ) {
+            HeroAction("plus", "Add", Modifier.weight(1f)) { toast("Adding an entry comes in the next update.") }
+            HeroAction("transfer", "Transfer", Modifier.weight(1f)) { toast("Transfers come in the next update.") }
+            HeroAction("camera", "Scan", Modifier.weight(1f), actions.openScan)
+            HeroAction("chart", "Insights", Modifier.weight(1f), actions.openInsights)
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.heroFoot)
+                .padding(horizontal = space.s5, vertical = space.s3),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selected != null) {
+                Text(TYPE_LABELS[selected.type] ?: "Account", color = colors.heroInk, fontSize = Synchela.fontSizes.sm)
+                Text(Money.format(selected.balanceMinor), color = colors.heroInk, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.ExtraBold)
+            } else {
+                Text(
+                    "Total saved ($savings ${if (savings == 1) "account" else "accounts"})",
+                    color = colors.heroInk,
+                    fontSize = Synchela.fontSizes.sm,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
+                    Money.format(overview.totalSavedMinor, cents = false),
+                    color = colors.heroInk,
+                    fontSize = Synchela.fontSizes.sm,
+                    fontWeight = FontWeight.ExtraBold,
                 )
             }
         }
     }
 }
 
-/** The hero card: liquid balance, the period it covers, and savings alongside. */
 @Composable
-private fun HeroCard(overview: Overview) {
+private fun HeroAction(glyph: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     val colors = Synchela.colors
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Synchela.shapes.card))
-            .background(colors.heroBrush)
-            .padding(Synchela.space.s6),
+        modifier = modifier.pressable(onClick = onClick).padding(vertical = Synchela.space.s1),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s2),
     ) {
-        Text("Balance", color = colors.heroSub, fontSize = Synchela.fontSizes.sm)
-        Text(
-            text = Money.format(overview.totalBalanceMinor, cents = false),
-            color = colors.heroInk,
-            fontSize = Synchela.fontSizes.xxl,
-            fontWeight = FontWeight.ExtraBold,
-        )
-        Text(
-            text = Dates.formatRange(overview.periodFrom, overview.periodTo),
-            color = colors.heroSub,
-            fontSize = Synchela.fontSizes.xs,
-        )
-        if (overview.totalSavedMinor != 0L) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(Synchela.shapes.pill))
-                    .background(colors.heroFoot)
-                    .padding(horizontal = Synchela.space.s3, vertical = Synchela.space.s2),
-            ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 72.dp)
+                .height(48.dp)
+                .surface(RoundedCornerShape(Synchela.shapes.pill), fill = colors.heroTile, depth = Depth.TILE),
+            contentAlignment = Alignment.Center,
+        ) {
+            Glyph(glyph, colors.heroTileInk, size = 22.dp)
+        }
+        Text(label, color = colors.heroInk, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.Bold)
+    }
+}
+
+// ---------- Accounts ----------
+
+private val TYPE_LABELS = mapOf(
+    "mpesa" to "Mobile money",
+    "bank" to "Bank account",
+    "cash" to "Cash wallet",
+    "savings" to "Savings account",
+)
+private val TYPE_ICONS = mapOf("mpesa" to "phone", "bank" to "bank", "cash" to "cash", "savings" to "wallet")
+
+@Composable
+private fun Accounts(
+    overview: Overview,
+    selectedId: String?,
+    showAll: Boolean,
+    onToggleAll: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val colors = Synchela.colors
+    val toast = LocalToast.current
+    val accounts = overview.accounts
+    if (accounts.isEmpty()) {
+        Notice(message = "Accounts appear here as your transactions come in.", tone = NoticeTone.INFO)
+        return
+    }
+    val visible = if (showAll) accounts else accounts.take(4)
+    Column(verticalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Accounts", color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold)
+            if (accounts.size > 4) {
                 Text(
-                    text = "Saved ${Money.format(overview.totalSavedMinor, cents = false)}",
-                    color = colors.heroInk,
-                    fontSize = Synchela.fontSizes.xs,
+                    text = if (showAll) "Show less" else "See all",
+                    color = colors.accent,
+                    fontSize = Synchela.fontSizes.sm,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable(onClick = onToggleAll).padding(4.dp),
                 )
             }
         }
+        visible.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
+                pair.forEach { account ->
+                    AccountTile(
+                        account = account,
+                        delta = overview.accountDeltas[account.id] ?: 0L,
+                        selected = account.id == selectedId,
+                        onClick = { onSelect(account.id) },
+                        onEdit = { toast("Setting a balance comes in the next update.") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
     }
 }
 
 @Composable
-private fun SummaryTiles(overview: Overview) {
-    val previous = overview.previous
+private fun AccountTile(
+    account: AccountSummary,
+    delta: Long,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    modifier: Modifier,
+) {
+    val colors = Synchela.colors
+    val shape = RoundedCornerShape(20.dp)
+    val (fill, ink, border) = when {
+        selected && colors.isDark -> Triple(colors.surface2, colors.ink, colors.accent)
+        selected -> Triple(Color(0xFF121A16), Color.White, Color(0xFF121A16))
+        else -> Triple(colors.surface, colors.ink, colors.line)
+    }
+    val (iconFill, iconInk) = when (account.type) {
+        "mpesa" -> colors.posWash to colors.pos
+        "bank" -> if (colors.isDark) Color(0x332563EB) to Color(0xFF60A5FA) else Color(0xFFE0EDFF) to Color(0xFF2563EB)
+        "savings" -> colors.warnWash to colors.warn
+        "cash" -> if (colors.isDark) Color(0x387C3AED) to Color(0xFFA78BFA) else Color(0xFFEFE6FF) to Color(0xFF7C3AED)
+        else -> colors.accentWash to colors.accent
+    }
+    Column(
+        modifier = modifier
+            .heightIn(min = 92.dp)
+            .surface(shape, fill = fill)
+            .border(1.dp, border, shape)
+            .pressable(onClick = onClick)
+            .padding(horizontal = Synchela.space.s4, vertical = Synchela.space.s3),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2)) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(iconFill), contentAlignment = Alignment.Center) {
+                Glyph(TYPE_ICONS[account.type] ?: "wallet", iconInk, size = 15.dp)
+            }
+            Text(
+                text = account.name,
+                color = ink,
+                fontSize = Synchela.fontSizes.sm,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Text("✓", color = ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.ExtraBold)
+            } else {
+                Text(
+                    "✎",
+                    color = colors.ink3.copy(alpha = 0.65f),
+                    fontSize = Synchela.fontSizes.xs,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp)).pressable(onClick = onEdit).padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Synchela.space.s3),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = Money.format(account.balanceMinor, cents = false),
+                color = if (account.balanceMinor < 0 && !selected) colors.negInk else ink,
+                fontSize = Synchela.fontSizes.base,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+            )
+            when {
+                delta > 0 -> Text("↑", color = colors.pos, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold)
+                delta < 0 -> Text("↓", color = colors.neg, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold)
+            }
+        }
+    }
+}
+
+// ---------- Net pay and deductions ----------
+
+@Composable
+private fun PayrollPills(payroll: PayrollSummary, actions: HomeActions) {
+    val colors = Synchela.colors
+    val net: String
+    val deductions: String
+    when {
+        payroll.locked -> {
+            net = "Unlock"
+            deductions = "PAYE · SHIF · NSSF"
+        }
+        payroll.hasPayroll -> {
+            net = Money.format(payroll.netPayMinor, cents = false)
+            deductions = "-" + Money.format(payroll.totalDeductionsMinor, cents = false)
+        }
+        else -> {
+            net = "Set salary"
+            deductions = "${payroll.effectiveTaxRatePct.toInt()}% · Tap"
+        }
+    }
+    val onClick = if (payroll.locked) actions.seePlans else actions.openBudgets
+    Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
+        PayPill("wallet", colors.posWash, colors.posInk, "Net Pay", net, payroll.locked, onClick, Modifier.weight(1f))
+        PayPill("tag", colors.negWash, colors.negInk, "Deductions", deductions, payroll.locked, onClick, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun PayPill(
+    glyph: String,
+    fill: Color,
+    ink: Color,
+    label: String,
+    value: String,
+    pro: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    val colors = Synchela.colors
+    val shape = RoundedCornerShape(Synchela.shapes.pill)
+    Row(
+        modifier = modifier
+            .heightIn(min = 58.dp)
+            .surface(shape)
+            .border(1.dp, colors.line, shape)
+            .pressable(onClick = onClick)
+            .padding(horizontal = Synchela.space.s3, vertical = Synchela.space.s2),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3),
+    ) {
+        IconTile(glyph, size = 34.dp, fill = fill, tint = ink, shape = CircleShape, depth = null)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(label, color = colors.ink3, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.Bold)
+                if (pro) ProBadge()
+            }
+            Text(value, color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ProBadge() {
+    val colors = Synchela.colors
+    Text(
+        "PRO",
+        color = colors.accent,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.ExtraBold,
+        modifier = Modifier.clip(RoundedCornerShape(Synchela.shapes.pill)).background(colors.accentWash).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+// ---------- The four stat cards ----------
+
+@Composable
+private fun SummaryGrid(overview: Overview, granularity: String, anchorIso: String) {
+    val basis = if (overview.previousFrom != null && overview.previousTo != null)
+        "vs ${Dates.formatRange(overview.previousFrom, overview.previousTo)}" else "All time recorded"
+    val prev = overview.previous
+    val flows = overview.flows
     Column(verticalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
-            StatCard(
-                label = "Money in",
-                amountMinor = overview.flows.incomeMinor,
-                previousMinor = previous?.incomeMinor,
-                glyph = "income",
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(
-                label = "Money out",
-                amountMinor = overview.flows.expensesMinor,
-                previousMinor = previous?.expensesMinor,
-                glyph = "expense",
-                modifier = Modifier.weight(1f),
-            )
+            Stat("income", "Income", flows.incomeMinor, prev?.incomeMinor, true, basis, Modifier.weight(1f))
+            Stat("expense", "Expenses", flows.expensesMinor, prev?.expensesMinor, false, basis, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
-            StatCard(
-                label = "Into savings",
-                amountMinor = overview.flows.savedMinor,
-                previousMinor = previous?.savedMinor,
-                glyph = "piggy",
-                modifier = Modifier.weight(1f),
-            )
-            StatCard(
-                label = "Fees",
-                amountMinor = overview.flows.feesMinor,
-                previousMinor = previous?.feesMinor,
-                glyph = "card",
-                modifier = Modifier.weight(1f),
+            Stat("wallet", savedLabel(granularity, anchorIso), flows.savedMinor, prev?.savedMinor, true, basis, Modifier.weight(1f))
+            Stat("tag", "Fees", flows.feesMinor, prev?.feesMinor, false, basis, Modifier.weight(1f))
+        }
+    }
+}
+
+/** The web's savedCardLabel. */
+private fun savedLabel(granularity: String, anchorIso: String): String = when (granularity) {
+    "day" -> if (anchorIso == ke.co.scxlabs.synchela.core.time.Nairobi.today().toString()) "Saved today" else "Saved this day"
+    "week" -> "Saved this week"
+    "year" -> "Saved this year"
+    "all" -> "Saved all time"
+    else -> "Saved this month"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Stat(
+    glyph: String,
+    label: String,
+    minor: Long,
+    previous: Long?,
+    goodWhenUp: Boolean,
+    basis: String,
+    modifier: Modifier,
+) {
+    val colors = Synchela.colors
+    val change = Delta.describe(minor, previous, goodWhenUp)
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier = modifier
+            .surface(shape)
+            .border(1.dp, colors.line, shape)
+            .padding(horizontal = Synchela.space.s4, vertical = Synchela.space.s3),
+        verticalArrangement = Arrangement.spacedBy(Synchela.space.s2),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2)) {
+            IconTile(glyph, size = 28.dp, shape = CircleShape)
+            Text(label, color = colors.ink2, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Text(Money.format(minor, cents = false), color = colors.ink, fontSize = Synchela.fontSizes.lg, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        // .stat-foot: the chip and what it compares against share a line, wrapping if narrow.
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (change != null) ChangeChip(change)
+            Text(
+                text = if (change != null) basis else "Nothing to compare yet",
+                color = colors.ink3,
+                fontSize = Synchela.fontSizes.xs,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
 }
 
-@Composable
-private fun AccountList(overview: Overview) {
-    val colors = Synchela.colors
-    if (overview.accounts.isEmpty()) return
+// ---------- Recent activity ----------
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Synchela.shapes.card))
-            .background(colors.surface)
-            .padding(Synchela.space.s4),
-    ) {
-        Text(
-            text = "Accounts",
-            color = colors.ink2,
-            fontSize = Synchela.fontSizes.sm,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(bottom = Synchela.space.s2),
-        )
-        overview.accounts.forEachIndexed { index, account ->
-            if (index > 0) HorizontalDivider(color = colors.line)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = Synchela.space.s3),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(account.name, color = colors.ink, fontSize = Synchela.fontSizes.base)
-                MoneyText(account.balanceMinor, cents = false)
-            }
+@Composable
+private fun Recent(overview: Overview, actions: HomeActions) {
+    Card {
+        CardHead("Recent activity", linkLabel = "View all", onLink = actions.openLedger)
+        if (overview.recent.isEmpty()) {
+            Text("Nothing recorded in this period yet.", color = Synchela.colors.ink3, fontSize = Synchela.fontSizes.sm)
+        }
+        overview.recent.forEachIndexed { index, tx ->
+            if (index > 0) RowDivider()
+            TransactionRow(transaction = tx, onClick = { actions.openTransaction(tx.id) })
         }
     }
 }
@@ -207,24 +552,18 @@ private fun AccountList(overview: Overview) {
 @Composable
 private fun EmptyFirstRun(refreshing: Boolean) {
     val colors = Synchela.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Synchela.shapes.card))
-            .background(colors.surface2)
-            .padding(Synchela.space.s6),
-        verticalArrangement = Arrangement.spacedBy(Synchela.space.s2),
-    ) {
+    Card {
         Text(
             text = if (refreshing) "Fetching your figures…" else "Nothing saved on this device yet",
             color = colors.ink,
             fontSize = Synchela.fontSizes.lg,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.ExtraBold,
         )
         Text(
             text = "Import a statement or forward a message, and your ledger appears here.",
             color = colors.ink3,
             fontSize = Synchela.fontSizes.sm,
+            modifier = Modifier.padding(top = Synchela.space.s2),
         )
     }
 }

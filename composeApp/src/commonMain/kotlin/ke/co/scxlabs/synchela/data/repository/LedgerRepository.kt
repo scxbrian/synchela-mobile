@@ -13,6 +13,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+data class SearchResult(
+    val rows: List<LedgerTransaction>,
+    val total: Int,
+    val summary: ke.co.scxlabs.synchela.data.remote.SearchSummaryDto?,
+)
+
 class LedgerRepository(
     private val db: SynchelaDatabase,
     private val api: SynchelaApi,
@@ -73,7 +79,8 @@ class LedgerRepository(
         return Result.success(page.total)
     }
 
-    suspend fun search(query: String, limit: Int = PAGE.toInt()): Result<List<LedgerTransaction>> =
+    /** An all-time search, as the web's Ledger does: the rows, how many match, and the spotlight. */
+    suspend fun search(query: String, limit: Int = PAGE.toInt()): Result<SearchResult> =
         try {
             val page = api.transactions(
                 granularity = "all",
@@ -82,7 +89,7 @@ class LedgerRepository(
                 allTime = true,
                 limit = limit,
             )
-            Result.success(page.transactions.map { it.toDomain() })
+            Result.success(SearchResult(page.transactions.map { it.toDomain() }, page.total, page.summary))
         } catch (error: ApiError) {
             Result.failure(error)
         }

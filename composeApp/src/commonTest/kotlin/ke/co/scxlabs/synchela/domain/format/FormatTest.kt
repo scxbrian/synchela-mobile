@@ -148,3 +148,35 @@ class PeriodsTest {
         assertEquals("all", Periods.key("all", "2020-01-01"))
     }
 }
+
+class DeltaTest {
+    @kotlin.test.Test
+    fun matchesTheWebChip() {
+        // Income 1,180 against 1,669 last period: down 29.3%, which is bad news for income.
+        kotlin.test.assertEquals(Change("29.3%", up = false, good = false), Delta.describe(118_000, 166_900))
+        // Spending down 66.5% is good news.
+        kotlin.test.assertEquals(Change("66.5%", up = false, good = true), Delta.describe(269_400, 804_179, goodWhenUp = false))
+        kotlin.test.assertEquals(null, Delta.describe(100, 0))
+        kotlin.test.assertEquals(Change("0.0%", null, null), Delta.describe(100, 100))
+    }
+}
+
+class DayGroupsTest {
+    private fun tx(id: String, day: String, kind: String, amount: Long, fee: Long = 0) =
+        ke.co.scxlabs.synchela.domain.model.LedgerTransaction(id, day, kind, id, amount, fee, null, null, null, null)
+
+    @kotlin.test.Test
+    fun groupsConsecutiveDaysAndNetsThem() {
+        val groups = DayGroups.of(
+            listOf(
+                tx("a", "2026-12-10", "income", 30_000),
+                tx("b", "2026-12-10", "expense", 10_000, fee = 500),
+                tx("c", "2026-12-10", "transfer", 29_200),
+                tx("d", "2026-12-09", "expense", 41_400),
+            ),
+        )
+        kotlin.test.assertEquals(listOf("2026-12-10", "2026-12-09"), groups.map { it.day })
+        kotlin.test.assertEquals(19_500L, groups[0].netMinor)
+        kotlin.test.assertEquals(-41_400L, groups[1].netMinor)
+    }
+}

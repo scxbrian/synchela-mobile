@@ -97,6 +97,29 @@ class SynchelaApi(private val client: ApiClient) {
             mapOf("granularity" to granularity, "date" to anchorDate),
         )
 
+    suspend fun insights(granularity: String, anchorDate: String): InsightsDto =
+        client.get(
+            "/insights",
+            InsightsDto.serializer(),
+            mapOf("granularity" to granularity, "date" to anchorDate),
+        )
+
+    suspend fun categoryDetail(categoryId: String, limit: Int = 100): CategoryDetailDto =
+        client.get("/categories/$categoryId", CategoryDetailDto.serializer(), mapOf("limit" to limit.toString()))
+
+    // ---- categories (online only, like the web) ------------------------------------------
+    suspend fun createCategory(name: String, kind: String) {
+        client.postIgnoringBody("/accounts", buildJsonObject { put("name", name); put("kind", kind) })
+    }
+
+    suspend fun renameAccount(accountId: String, name: String) {
+        client.patch("/accounts/$accountId", JsonObject.serializer(), buildJsonObject { put("name", name) })
+    }
+
+    /** Re-runs the categorisation rules over past uncategorised entries. */
+    suspend fun recategorizePast(): RecategorizeDto =
+        client.post("/categories/recategorize", RecategorizeDto.serializer(), buildJsonObject { })
+
     // ---- budgets and salary (online only: a limit is a setting, not a ledger write) -----
     suspend fun setBudget(categoryId: String, limitMinor: Long) {
         client.put("/budgets/$categoryId", JsonObject.serializer(), buildJsonObject { put("limit_minor", limitMinor) })

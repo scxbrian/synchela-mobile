@@ -73,6 +73,8 @@ data class OverviewDto(
     val accounts: List<AccountSummaryDto> = emptyList(),
     val summary: FlowsDto,
     @SerialName("recent_transactions") val recentTransactions: List<TransactionDto> = emptyList(),
+    /** Net pay and deductions for Home's two pills; `locked` on the Free plan. */
+    val payroll: PayrollDto? = null,
 )
 
 /** GET /transactions */
@@ -83,8 +85,19 @@ data class TransactionsPageDto(
     @SerialName("all_time") val allTime: Boolean = false,
     val period: PeriodDto? = null,
     val total: Int = 0,
-    val summary: FlowsDto? = null,
+    /** Only on all-time results (a search): the "All-time spotlight" card's figures. */
+    val summary: SearchSummaryDto? = null,
     val transactions: List<TransactionDto> = emptyList(),
+)
+
+@Serializable
+data class SearchSummaryDto(
+    @SerialName("tx_count") val txCount: Int = 0,
+    @SerialName("spent_minor") val spentMinor: Long = 0,
+    @SerialName("received_minor") val receivedMinor: Long = 0,
+    @SerialName("transfer_minor") val transferMinor: Long = 0,
+    @SerialName("first_seen") val firstSeen: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
 )
 
 /** GET /accounts */
@@ -162,3 +175,59 @@ data class BudgetsDto(
     val payroll: PayrollDto? = null,
     val limits: BudgetLimitsDto? = null,
 )
+
+// ---- GET /insights ---------------------------------------------------------------------
+
+/** One bar in a breakdown: a category, wallet, payment channel or counterparty. */
+@Serializable
+data class BreakdownDto(val name: String, val minor: Long = 0, val count: Int = 0)
+
+/** The overview block inside /insights. `period` is absent for all-time. */
+@Serializable
+data class InsightsOverviewDto(
+    val granularity: String = "month",
+    @SerialName("anchor_date") val anchorDate: String? = null,
+    val period: PeriodDto? = null,
+    val summary: FlowsDto = FlowsDto(),
+)
+
+@Serializable
+data class InsightsDto(
+    val overview: InsightsOverviewDto,
+    val categories: List<BreakdownDto> = emptyList(),
+    val wallets: List<BreakdownDto> = emptyList(),
+    val channels: List<BreakdownDto> = emptyList(),
+    val counterparties: List<BreakdownDto> = emptyList(),
+)
+
+// ---- GET /categories/{id} --------------------------------------------------------------
+
+@Serializable
+data class CategoryInfoDto(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val archived: Boolean = false,
+)
+
+@Serializable
+data class CategorySummaryDto(
+    @SerialName("total_in_minor") val totalInMinor: Long = 0,
+    @SerialName("total_out_minor") val totalOutMinor: Long = 0,
+    @SerialName("entry_count") val entryCount: Int = 0,
+    @SerialName("account_count") val accountCount: Int = 0,
+    @SerialName("first_seen") val firstSeen: String? = null,
+    @SerialName("last_seen") val lastSeen: String? = null,
+)
+
+@Serializable
+data class CategoryDetailDto(
+    val category: CategoryInfoDto,
+    val summary: CategorySummaryDto = CategorySummaryDto(),
+    val total: Int = 0,
+    val transactions: List<TransactionDto> = emptyList(),
+)
+
+/** POST /categories/recategorize */
+@Serializable
+data class RecategorizeDto(val updated: Int = 0)

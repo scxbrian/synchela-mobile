@@ -16,6 +16,12 @@ object Dates {
     fun parseIso(iso: String): LocalDate = LocalDate.parse(iso)
 
     /** "2026-11" -> "November 2026" */
+    /** "2026-12" -> "December": the web's period stepper names the month alone. */
+    fun monthName(month: String): String {
+        val index = month.substringAfter('-').toIntOrNull() ?: return month
+        return MONTHS[index - 1]
+    }
+
     fun formatMonth(month: String): String {
         val year = month.substringBefore('-')
         val index = month.substringAfter('-').toIntOrNull() ?: return month
