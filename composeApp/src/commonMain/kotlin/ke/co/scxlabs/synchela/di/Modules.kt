@@ -32,6 +32,7 @@ import org.koin.core.KoinApplication
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
+import ke.co.scxlabs.synchela.ui.screens.importing.ImportViewModel
 import ke.co.scxlabs.synchela.core.prefs.ThemePreference
 import org.koin.dsl.module
 
@@ -59,6 +60,7 @@ fun appModule(apiBase: String): Module = module {
     single { ThemePreference(get()) }
     single { ke.co.scxlabs.synchela.core.prefs.BalancePrivacy(get()) }
     single { ke.co.scxlabs.synchela.core.network.ConnectionMonitor(get()) }
+    single { ke.co.scxlabs.synchela.data.repository.ImportJobs(get()) }
     single { ke.co.scxlabs.synchela.core.security.AppLock(vault = get(), biometrics = get(), api = get(), db = get()) }
     single { ke.co.scxlabs.synchela.data.repository.EditRepository(api = get(), sync = get(), ledger = get()) }
     single { ke.co.scxlabs.synchela.data.repository.AccountRepository(api = get(), cache = get()) }
@@ -76,6 +78,7 @@ fun appModule(apiBase: String): Module = module {
     viewModelOf(::BudgetsViewModel)
     viewModelOf(::AccountViewModel)
     viewModelOf(::EntryViewModel)
+    viewModelOf(::ImportViewModel)
     viewModelOf(::SettingsViewModel)
     viewModelOf(::InsightsViewModel)
     viewModelOf(::CategoriesViewModel)

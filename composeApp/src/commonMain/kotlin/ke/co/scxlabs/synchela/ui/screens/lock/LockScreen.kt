@@ -92,7 +92,11 @@ fun LockScreen(lock: AppLock, name: String, avatarUrl: String?, onSignOut: () ->
                 delay(450)
                 biometric()
             }
-            false -> pinOpen = true
+            // No biometrics: let the cards and name show for a moment, then open the keypad.
+            false -> {
+                delay(5_000)
+                pinOpen = true
+            }
             null -> Unit
         }
     }

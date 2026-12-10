@@ -346,3 +346,31 @@ data class RuleResultDto(@SerialName("updated_existing_entries") val updatedExis
 /** POST /categories/{id}/entries */
 @Serializable
 data class UpdatedDto(val updated: Int = 0)
+
+/** GET /import/providers */
+@Serializable
+data class ImportProvidersDto(val providers: List<ImportProviderDto> = emptyList())
+
+@Serializable
+data class ImportProviderDto(val key: String, val name: String, val category: String)
+
+/** POST /import/statement (202) and GET /import/jobs/{id}: status is processing, done or failed. */
+@Serializable
+data class ImportJobDto(
+    @SerialName("job_id") val jobId: String? = null,
+    val status: String = "processing",
+    val stage: String? = null,
+    val progress: Int = 0,
+    val filename: String? = null,
+    val result: ImportResultDto? = null,
+    val error: String? = null,
+)
+
+@Serializable
+data class ImportResultDto(
+    @SerialName("account_name") val accountName: String? = null,
+    val imported: Int = 0,
+    val overwritten: Int = 0,
+    @SerialName("duplicates_skipped") val duplicatesSkipped: Int = 0,
+    @SerialName("failed_rows") val failedRows: Int = 0,
+)

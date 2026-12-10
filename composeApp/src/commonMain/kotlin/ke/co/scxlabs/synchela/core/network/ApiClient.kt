@@ -4,6 +4,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.plugins.timeout
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
@@ -69,6 +70,25 @@ suspend fun delete(path: String) {
     exchange(HttpMethod.Delete, path, emptyMap(), null)
 }
 
+/** A file and form fields as multipart/form-data, with a longer time limit than other calls. */
+suspend fun <T> upload(path: String, serializer: DeserializationStrategy<T>, fields: Map<String, String>, file: UploadFile?): T {
+    val form = io.ktor.client.request.forms.MultiPartFormDataContent(
+        io.ktor.client.request.forms.formData {
+            fields.forEach { (k, v) -> append(k, v) }
+            if (file != null) {
+                append(
+                    "file", file.bytes,
+                    io.ktor.http.Headers.build {
+                        append(io.ktor.http.HttpHeaders.ContentType, file.mimeType)
+                        append(io.ktor.http.HttpHeaders.ContentDisposition, "filename=\"${file.name.replace("\"", "")}\"")
+                    },
+                )
+            }
+        },
+    )
+    return decode(exchange(HttpMethod.Post, path, emptyMap(), null, form), serializer)
+}
+
 /** For endpoints whose body we do not care about. */
 suspend fun postIgnoringBody(path: String, body: JsonObject? = null) {
     exchange(HttpMethod.Post, path, emptyMap(), body)
@@ -79,6 +99,7 @@ private suspend fun exchange(
     path: String,
     query: Map<String, String?>,
     body: JsonObject?,
+    form: io.ktor.client.request.forms.MultiPartFormDataContent? = null,
 ): String {
     if (baseUrl.isBlank()) throw ApiError.NotConfigured()
 
@@ -94,6 +115,10 @@ private suspend fun exchange(
             if (body != null) {
                 contentType(ContentType.Application.Json)
                 setBody(json.encodeToString(JsonObject.serializer(), body))
+            }
+            if (form != null) {
+                setBody(form)
+                timeout { requestTimeoutMillis = 120_000L }
             }
         }
     } catch (cancelled: CancellationException) {
@@ -153,3 +178,6 @@ companion object {
     }
 }
 }
+
+/** A picked file on its way to the server. */
+class UploadFile(val name: String, val mimeType: String, val bytes: ByteArray)

@@ -195,9 +195,12 @@ fun WalletFan(modifier: Modifier = Modifier) {
         }
     }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        // The fan is about 1.25 card widths tall; shrink it to fit when the keypad takes room.
-        val cardWidth: Dp = minOf(maxWidth * 0.78f, 300.dp, maxHeight / 1.25f)
+        // The fan is about 1.25 card widths tall. When the keypad takes room, the whole fan is
+        // scaled down as one picture, so the cards keep their proportions and text.
+        val cardWidth: Dp = minOf(maxWidth * 0.78f, 300.dp)
         val cardHeight = cardWidth * 0.6f
+        val fit by androidx.compose.animation.core.animateFloatAsState((maxHeight / (cardWidth * 1.25f)).coerceIn(0.3f, 1f))
+        Box(Modifier.graphicsLayer { scaleX = fit; scaleY = fit }, contentAlignment = Alignment.Center) {
         CARDS.forEachIndexed { i, card ->
             val (x, y, tilt) = REST[i]
             val p = progress[i].value
@@ -216,6 +219,7 @@ fun WalletFan(modifier: Modifier = Modifier) {
                     .background(card.brush)
                     .padding(18.dp),
             ) { CardFace(card) }
+        }
         }
     }
 }

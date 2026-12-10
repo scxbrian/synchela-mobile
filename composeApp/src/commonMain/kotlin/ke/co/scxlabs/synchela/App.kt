@@ -234,6 +234,11 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
                         Text(data.visuals.message)
                     }
                 }
+                ke.co.scxlabs.synchela.ui.screens.importing.ImportBar(
+                    jobs = koinInject(),
+                    onFinished = { refreshHost.action?.invoke() },
+                    modifier = Modifier.padding(bottom = if (route.bare) 12.dp else 0.dp),
+                )
                 if (!route.bare) {
                     FloatingNav(
                         tabs = BOTTOM_TABS,
@@ -260,6 +265,7 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
 
 @Composable
 private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, seePlans: () -> Unit) {
+    val openEntryFromImport = ke.co.scxlabs.synchela.ui.components.LocalOpenEntry.current
     when (route) {
         Route.Overview -> OverviewScreen(
             viewModel = koinViewModel<OverviewViewModel>(),
@@ -320,7 +326,12 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
             onBack = { navigator.back() },
             onOpenTransaction = { navigator.go(Route.Transaction(it)) },
         )
-        Route.ImportStatement -> StubScreen("Import", "Upload a PDF statement and poll the job.")
+        Route.ImportStatement -> ke.co.scxlabs.synchela.ui.screens.importing.ImportScreen(
+            viewModel = koinViewModel<ke.co.scxlabs.synchela.ui.screens.importing.ImportViewModel>(),
+            onSeePlans = seePlans,
+            onScan = { navigator.go(Route.Scan) },
+            onManual = { openEntryFromImport("expense") },
+        )
         Route.Scan -> StubScreen("Scan", "Receipt and QR scanning arrive in a later update.")
         Route.Settings -> SettingsScreen(
             viewModel = koinViewModel<SettingsViewModel>(),

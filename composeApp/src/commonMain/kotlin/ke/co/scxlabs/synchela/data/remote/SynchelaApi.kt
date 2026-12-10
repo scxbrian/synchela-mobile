@@ -216,6 +216,35 @@ class SynchelaApi(private val client: ApiClient) {
         client.patch("/transactions/$transactionId/category", CreatedTransactionDto.serializer(), payload)
     }
 
+    // ---- import ---------------------------------------------------------------------------
+    suspend fun importProviders(): ImportProvidersDto = client.get("/import/providers", ImportProvidersDto.serializer())
+
+    suspend fun uploadStatement(providerKey: String, file: ke.co.scxlabs.synchela.core.network.UploadFile, password: String?): ImportJobDto =
+        client.upload(
+            "/import/statement",
+            ImportJobDto.serializer(),
+            buildMap {
+                put("provider_key", providerKey)
+                if (!password.isNullOrBlank()) put("password", password)
+            },
+            file,
+        )
+
+    suspend fun importJob(id: String): ImportJobDto = client.get("/import/jobs/$id", ImportJobDto.serializer())
+
+    suspend fun requestProvider(category: String, name: String, notes: String?, file: ke.co.scxlabs.synchela.core.network.UploadFile?) {
+        client.upload(
+            "/import/provider-requests",
+            JsonObject.serializer(),
+            buildMap {
+                put("category", category)
+                put("institution_name", name)
+                if (!notes.isNullOrBlank()) put("notes", notes)
+            },
+            file,
+        )
+    }
+
     // ---- edits (online only) --------------------------------------------------------------
     /** Any of title, note, exclude_from_totals; only the fields given change. */
     suspend fun patchTransaction(id: String, body: JsonObject) {
