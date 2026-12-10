@@ -87,7 +87,7 @@ fun ImportScreen(viewModel: ImportViewModel, onSeePlans: () -> Unit, onScan: () 
                         TextInput(state.password, { v -> viewModel.update { it.copy(password = v) } }, "Leave blank if unencrypted", password = true)
                     }
                     state.result?.let { Notice(it, tone = if (state.uploading || it.startsWith("Uploaded")) NoticeTone.INFO else NoticeTone.WARN) }
-                    if (state.needsPro) PillButton("See plans", onSeePlans, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT)
+                    if (state.needsPro) PillButton("What's in Pro", onSeePlans, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT)
                     PillButton(
                         if (state.uploading) "Uploading statement…" else "Upload & import statement",
                         viewModel::upload,

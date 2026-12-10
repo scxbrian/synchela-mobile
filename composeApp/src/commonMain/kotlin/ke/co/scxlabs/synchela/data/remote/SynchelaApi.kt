@@ -70,6 +70,13 @@ class SynchelaApi(private val client: ApiClient) {
             },
         )
 
+    suspend fun patchMe(body: JsonObject): MeDto = client.patch("/auth/me", MeDto.serializer(), body)
+
+    /** A wallet: kind "asset" with a subtype (mpesa, bank, savings, mmf, cash). */
+    suspend fun createWallet(name: String, subtype: String) {
+        client.post("/accounts", CreatedAccountDto.serializer(), buildJsonObject { put("name", name); put("kind", "asset"); put("subtype", subtype) })
+    }
+
     /** The account's App PIN, 4 to 6 digits. The server keeps only a hash. */
     suspend fun setPin(pin: String) {
         client.postIgnoringBody("/auth/pin/set", buildJsonObject { put("pin", pin) })

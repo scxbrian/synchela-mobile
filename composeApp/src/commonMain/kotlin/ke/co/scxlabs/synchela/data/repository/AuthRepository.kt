@@ -43,7 +43,14 @@ class AuthRepository(
         if (tokens.current() == null) return null
         return try {
             val fresh = api.me().user
-            val session = fresh.toSession()
+            var session = fresh.toSession()
+            // Finished offline: the server hasn't heard yet. Keep it finished and tell it now.
+            if (!session.onboarded && state(KEY_ONBOARDED) == "true" && state(KEY_USER_ID) == session.userId) {
+                session = session.copy(onboarded = true)
+                runCatching {
+                    api.patchMe(kotlinx.serialization.json.buildJsonObject { put("onboarding_completed", kotlinx.serialization.json.JsonPrimitive(true)) })
+                }
+            }
             remember(session)
             _session.value = session
             null
@@ -62,6 +69,7 @@ class AuthRepository(
         rememberDeviceName(name)
         val session = answer.user.toSession()
         remember(session)
+        dropIntroAnswers()
         _session.value = session
         session
     }
@@ -123,6 +131,34 @@ class AuthRepository(
         return "${device.name.trim().take(70)} · $tag"
     }
 
+    /**
+     * Onboarding answers: goal, "how did you hear", and finally completed. Saved best-effort;
+     * finishing works offline and is sent again the next time it can be.
+     */
+    suspend fun saveOnboarding(goal: String? = null, heardFrom: String? = null, heardDetail: String? = null, completed: Boolean = false) {
+        val current = _session.value ?: return
+        if (completed) {
+            val done = current.copy(onboarded = true)
+            remember(done)
+            _session.value = done
+        }
+        runCatching {
+            val body = kotlinx.serialization.json.buildJsonObject {
+                if (goal != null) put("onboarding_goal", kotlinx.serialization.json.JsonPrimitive(goal))
+                if (heardFrom != null) {
+                    put("heard_from", kotlinx.serialization.json.JsonPrimitive(heardFrom))
+                    if (!heardDetail.isNullOrBlank()) put("heard_from_detail", kotlinx.serialization.json.JsonPrimitive(heardDetail.trim().take(120)))
+                }
+                if (completed) put("onboarding_completed", kotlinx.serialization.json.JsonPrimitive(true))
+            }
+            val user = api.patchMe(body).user
+            adopt(if (_session.value?.onboarded == true) user.copy(onboarding = user.onboarding?.copy(completed = true)) else user)
+        }
+    }
+
+    /** Intro answers belong to the account about to be created; signing in to another drops them. */
+    private fun dropIntroAnswers() = db.syncQueries.putState("onboarding.intro", null, Nairobi.nowEpochMillis())
+
     private fun signOutLocally() {
         tokens.clear()
         db.wipe()
@@ -136,12 +172,16 @@ class AuthRepository(
         db.syncQueries.putState(KEY_NAME, session.displayName, now)
         db.syncQueries.putState(KEY_AVATAR, session.avatarUrl, now)
         db.syncQueries.putState(KEY_HAS_PASSWORD, session.hasPassword.toString(), now)
+        db.syncQueries.putState(KEY_ONBOARDED, session.onboarded.toString(), now)
     }
 
     private fun readRemembered(): Session? {
         val id = state(KEY_USER_ID) ?: return null
         val email = state(KEY_EMAIL) ?: return null
-        return Session(id, email, state(KEY_NAME), state(KEY_AVATAR), state(KEY_HAS_PASSWORD) != "false")
+        return Session(
+            id, email, state(KEY_NAME), state(KEY_AVATAR), state(KEY_HAS_PASSWORD) != "false",
+            onboarded = state(KEY_ONBOARDED) != "false",
+        )
     }
 
     private fun rememberDeviceName(name: String) =
@@ -159,8 +199,15 @@ class AuthRepository(
         const val KEY_HAS_PASSWORD = "session.has_password"
         const val KEY_NAME = "session.display_name"
         const val KEY_DEVICE = "session.device_name"
+        const val KEY_ONBOARDED = "session.onboarded"
     }
 }
 
 private fun ke.co.scxlabs.synchela.data.remote.UserDto.toSession() =
-    Session(id, email, displayName, avatarUrl, hasPassword)
+    Session(
+        id, email, displayName, avatarUrl, hasPassword,
+        // An older server without the block: treat the account as set up.
+        onboarded = onboarding?.completed ?: true,
+        goal = onboarding?.goal,
+        heardFromSaved = onboarding?.heardFrom != null,
+    )

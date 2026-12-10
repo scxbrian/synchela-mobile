@@ -72,6 +72,27 @@ fun LoginScreen(
     val state by viewModel.state.collectAsState()
     val colors = Synchela.colors
     var formOpen by rememberSaveable { mutableStateOf(false) }
+    var introOpen by rememberSaveable { mutableStateOf(false) }
+
+    // "Get started" runs the intro first (goal, wallets, salary, privacy, trial), then the
+    // sign-up form. Its answers wait on the phone until the account exists.
+    if (introOpen) {
+        val introModel = org.koin.compose.viewmodel.koinViewModel<ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingViewModel>(
+            key = "onboarding-intro",
+            parameters = { org.koin.core.parameter.parametersOf(true) },
+        )
+        ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingScreen(
+            viewModel = introModel,
+            firstName = null,
+            onFinished = {
+                introOpen = false
+                viewModel.setMode(LoginViewModel.Mode.SIGN_UP)
+                formOpen = true
+            },
+            onExit = { introOpen = false },
+        )
+        return
+    }
 
     // The copy and buttons rise in once the cards have landed.
     val copy = remember { Animatable(0f) }
@@ -118,7 +139,7 @@ fun LoginScreen(
                 Spacer(Modifier.height(Synchela.space.s2))
                 PillButton(
                     "Get started",
-                    { viewModel.setMode(LoginViewModel.Mode.SIGN_UP); formOpen = true },
+                    { introOpen = true },
                     Modifier.fillMaxWidth(), height = 52.dp,
                 )
                 Box(

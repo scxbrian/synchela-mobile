@@ -129,6 +129,18 @@ fun App() {
         }
 
         val name = current.displayName?.takeIf { it.isNotBlank() } ?: current.email.substringBefore('@')
+        if (!current.onboarded) {
+            val setup = koinViewModel<ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingViewModel>(
+                key = "onboarding-setup-${current.userId}",
+                parameters = { org.koin.core.parameter.parametersOf(false) },
+            )
+            ke.co.scxlabs.synchela.ui.screens.onboarding.OnboardingScreen(
+                viewModel = setup,
+                firstName = current.displayName?.trim()?.split(" ")?.firstOrNull(),
+                onFinished = { navigator.replaceAll(Route.Overview) },
+            )
+            return@SynchelaTheme
+        }
         val lock = koinInject<ke.co.scxlabs.synchela.core.security.AppLock>()
         val locked by lock.locked.collectAsState()
         val lockScope = rememberCoroutineScope()
@@ -188,7 +200,9 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
             snackbar.showSnackbar(message)
         }
     }
-    val seePlans = { uriHandler.openUri(links.plans) }
+    // No prices and no links out to buy (store rules): a sheet with what Pro includes.
+    var proInfo by remember { mutableStateOf(false) }
+    val seePlans = { proInfo = true }
 
     CompositionLocalProvider(LocalToast provides toast, ke.co.scxlabs.synchela.ui.components.LocalRefreshHost provides refreshHost, ke.co.scxlabs.synchela.ui.components.LocalOpenEntry provides { kind: String -> entryKind = kind }) {
         Box(
@@ -249,6 +263,7 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
                 }
             }
         }
+        if (proInfo) ke.co.scxlabs.synchela.ui.components.ProInfoSheet { proInfo = false }
         entryKind?.let { kind ->
             ke.co.scxlabs.synchela.ui.screens.entry.EntrySheet(
                 viewModel = koinViewModel<ke.co.scxlabs.synchela.ui.screens.entry.EntryViewModel>(),

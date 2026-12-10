@@ -100,7 +100,7 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
                 HubMenu {
                     HubRow(
                         title = planSummary(plan),
-                        meta = if (plan?.status == "active") "Thank you for supporting SyncHela" else pricesLine(plan) ?: "See plans",
+                        meta = if (plan?.status == "active") "Thank you for supporting SyncHela" else "What's in Pro",
                         leading = {
                             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
                                 if (plan?.plan == "pro") ProBadge() else StatusChip("FREE")
@@ -240,12 +240,6 @@ private fun planSummary(plan: PlanDto?): String = when {
         }
     }
     else -> "Free plan"
-}
-
-/** The web's pricesLine: "Weekly KES 100 · Yearly KES 3,000". */
-private fun pricesLine(plan: PlanDto?): String? = plan?.prices?.takeIf { it.isNotEmpty() }?.joinToString(" · ") { p ->
-    val name = if (p.plan == "lifetime") plan.offer?.label ?: "Forever" else PLAN_NAMES[p.plan] ?: p.plan
-    "$name ${Money.format(p.amountMinor, cents = false)}"
 }
 
 @Composable

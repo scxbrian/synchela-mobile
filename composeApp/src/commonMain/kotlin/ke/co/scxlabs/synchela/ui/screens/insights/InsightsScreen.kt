@@ -138,7 +138,7 @@ private fun LockedCard(message: String, onSeePlans: () -> Unit, onThisMonth: () 
             color = colors.ink2,
             fontSize = Synchela.fontSizes.sm,
         )
-        Button(onClick = onSeePlans, modifier = Modifier.fillMaxWidth()) { Text("See plans") }
+        Button(onClick = onSeePlans, modifier = Modifier.fillMaxWidth()) { Text("What's in Pro") }
         TextButton(onClick = onThisMonth, modifier = Modifier.fillMaxWidth()) { Text("Show this month") }
     }
 }

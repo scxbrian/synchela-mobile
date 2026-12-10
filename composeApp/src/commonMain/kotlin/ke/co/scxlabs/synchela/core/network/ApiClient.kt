@@ -139,7 +139,7 @@ private suspend fun exchange(
     }
     if (status !in 200..299) {
         val (code, message) = errorFrom(text, status)
-        throw ApiError.Http(status, code, message)
+        throw ApiError.Http(status, code, if (status == 402) withoutUpsell(message) else message)
     }
     return text
 }
@@ -181,3 +181,12 @@ companion object {
 
 /** A picked file on its way to the server. */
 class UploadFile(val name: String, val mimeType: String, val bytes: ByteArray)
+
+/**
+ * Plan-limit messages from the server end with "Upgrade to Pro for…". Store rules don't allow
+ * a call to buy inside the app, so that part becomes a plain statement of what Pro includes.
+ */
+internal fun withoutUpsell(message: String): String = message.trim()
+    .replace("Upgrade to Pro for ", "Pro includes ")
+    .replace("—upgrade to Pro to ", ". Pro lets you ")
+    .replace(" upgrade to Pro to ", " Pro lets you ")

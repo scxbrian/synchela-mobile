@@ -144,7 +144,7 @@ fun BudgetsScreen(
                     Notice(
                         message = "Free includes ${usage.limit} budgets · ${usage.used} used. Pro has no limit and adds 80% and 100% alerts.",
                         tone = NoticeTone.INFO,
-                        actionLabel = "See plans",
+                        actionLabel = "What's in Pro",
                         onAction = onSeePlans,
                     )
                 }
@@ -498,7 +498,7 @@ private fun LimitSheet(
         )
         Field("Monthly limit (KES)") { TextInput(amount, { amount = it }, "e.g. 15000", keyboardType = KeyboardType.Decimal) }
         FormError(error)
-        if (needsPro) PillButton("See plans", onSeePlans, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT)
+        if (needsPro) PillButton("What's in Pro", onSeePlans, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT)
         PillButton(if (saving) "Saving…" else "Save budget", { parsed?.let(onSave) }, Modifier.fillMaxWidth(), enabled = !saving && parsed != null)
         if (item.monthlyLimitMinor != null) {
             PillButton("Remove budget", onRemove, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT, enabled = !saving)

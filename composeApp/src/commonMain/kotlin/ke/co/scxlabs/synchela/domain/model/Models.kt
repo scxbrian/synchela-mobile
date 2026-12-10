@@ -9,6 +9,12 @@ data class Session(
     val avatarUrl: String? = null,
     /** False for Google-only accounts, which confirm deletion by email instead of password. */
     val hasPassword: Boolean = true,
+    /** False right after sign-up, until the first-run setup is finished or skipped. */
+    val onboarded: Boolean = true,
+    /** What they told onboarding they want first: fees, budget, salary or overview. */
+    val goal: String? = null,
+    /** True once "How did you hear about SyncHela?" has an answer (asked only once). */
+    val heardFromSaved: Boolean = false,
 )
 
 /** An account as the overview lists it: `type` is already resolved by the server. */
