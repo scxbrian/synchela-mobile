@@ -1,5 +1,6 @@
 package ke.co.scxlabs.synchela.ui.screens.overview
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -80,13 +82,16 @@ fun OverviewScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val pending by viewModel.pendingWrites.collectAsState(initial = 0)
     val period by periods.period.collectAsState()
     val overview = state.data
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAll by rememberSaveable { mutableStateOf(false) }
     val space = Synchela.space
+    val hidden by org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.prefs.BalancePrivacy>().hidden.collectAsState(initial = false)
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalHideBalances provides hidden) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -133,6 +138,7 @@ fun OverviewScreen(
         item { SummaryGrid(overview, period.granularity, period.anchor.toString()) }
         item { Recent(overview, actions) }
     }
+    }
 }
 
 // ---------- Hero ----------
@@ -142,6 +148,7 @@ private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> U
     val colors = Synchela.colors
     val space = Synchela.space
     val toast = LocalToast.current
+    val openEntry = ke.co.scxlabs.synchela.ui.components.LocalOpenEntry.current
     val liquid = overview.accounts.count { it.type != "savings" }
     val savings = overview.accounts.count { it.type == "savings" }
     val shape = RoundedCornerShape(Synchela.shapes.card)
@@ -165,7 +172,7 @@ private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> U
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = Money.format(selected?.balanceMinor ?: overview.totalBalanceMinor, cents = false),
+                    text = masked(Money.format(selected?.balanceMinor ?: overview.totalBalanceMinor, cents = false)),
                     color = colors.heroInk,
                     fontSize = Synchela.fontSizes.xxl,
                     fontWeight = FontWeight.ExtraBold,
@@ -193,8 +200,8 @@ private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> U
             modifier = Modifier.fillMaxWidth().padding(start = space.s4, end = space.s4, bottom = space.s4),
             horizontalArrangement = Arrangement.spacedBy(space.s2),
         ) {
-            HeroAction("plus", "Add", Modifier.weight(1f)) { toast("Adding an entry comes in the next update.") }
-            HeroAction("transfer", "Transfer", Modifier.weight(1f)) { toast("Transfers come in the next update.") }
+            HeroAction("plus", "Add", Modifier.weight(1f)) { openEntry("expense") }
+            HeroAction("transfer", "Transfer", Modifier.weight(1f)) { openEntry("transfer") }
             HeroAction("camera", "Scan", Modifier.weight(1f), actions.openScan)
             HeroAction("chart", "Insights", Modifier.weight(1f), actions.openInsights)
         }
@@ -209,7 +216,7 @@ private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> U
         ) {
             if (selected != null) {
                 Text(TYPE_LABELS[selected.type] ?: "Account", color = colors.heroInk, fontSize = Synchela.fontSizes.sm)
-                Text(Money.format(selected.balanceMinor), color = colors.heroInk, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.ExtraBold)
+                Text(masked(Money.format(selected.balanceMinor)), color = colors.heroInk, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.ExtraBold)
             } else {
                 Text(
                     "Total saved ($savings ${if (savings == 1) "account" else "accounts"})",
@@ -218,7 +225,7 @@ private fun Hero(overview: Overview, selected: AccountSummary?, onReset: () -> U
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    Money.format(overview.totalSavedMinor, cents = false),
+                    masked(Money.format(overview.totalSavedMinor, cents = false)),
                     color = colors.heroInk,
                     fontSize = Synchela.fontSizes.sm,
                     fontWeight = FontWeight.ExtraBold,
@@ -269,8 +276,9 @@ private fun Accounts(
     onSelect: (String) -> Unit,
 ) {
     val colors = Synchela.colors
-    val toast = LocalToast.current
     val accounts = overview.accounts
+    var editing by remember { mutableStateOf<AccountSummary?>(null) }
+    editing?.let { SetBalanceSheet(it) { editing = null } }
     if (accounts.isEmpty()) {
         Notice(message = "Accounts appear here as your transactions come in.", tone = NoticeTone.INFO)
         return
@@ -301,7 +309,7 @@ private fun Accounts(
                         delta = overview.accountDeltas[account.id] ?: 0L,
                         selected = account.id == selectedId,
                         onClick = { onSelect(account.id) },
-                        onEdit = { toast("Setting a balance comes in the next update.") },
+                        onEdit = { editing = account },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -373,8 +381,8 @@ private fun AccountTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = Money.format(account.balanceMinor, cents = false),
-                color = if (account.balanceMinor < 0 && !selected) colors.negInk else ink,
+                text = masked(Money.format(account.balanceMinor, cents = false)),
+                color = if (account.balanceMinor < 0 && !selected && !LocalHideBalances.current) colors.negInk else ink,
                 fontSize = Synchela.fontSizes.base,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -564,6 +572,69 @@ private fun EmptyFirstRun(refreshing: Boolean) {
             color = colors.ink3,
             fontSize = Synchela.fontSizes.sm,
             modifier = Modifier.padding(top = Synchela.space.s2),
+        )
+    }
+}
+
+/** "Hide Balances on Home" (Account): balance figures show as dots while it's on. */
+private val LocalHideBalances = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+private fun masked(text: String): String = if (LocalHideBalances.current) "KES ••••" else text
+
+/**
+ * The web's anchor sheet (overview.js): "Set M-Pesa balance". The ledger keeps its history;
+ * the server adds one adjusting entry so the wallet shows what the person actually has.
+ */
+@Composable
+private fun SetBalanceSheet(account: AccountSummary, onClose: () -> Unit) {
+    val colors = Synchela.colors
+    val toast = LocalToast.current
+    val repository = org.koin.compose.koinInject<ke.co.scxlabs.synchela.data.repository.AccountRepository>()
+    val host = ke.co.scxlabs.synchela.ui.components.LocalRefreshHost.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var text by remember { mutableStateOf(Money.plain(account.balanceMinor)) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    ke.co.scxlabs.synchela.ui.components.Sheet("Set ${account.name} balance", onClose) {
+        Text(
+            "Current ledger balance is ${Money.format(account.balanceMinor)}. Enter your actual current balance to anchor it.",
+            color = colors.ink2, fontSize = Synchela.fontSizes.sm,
+        )
+        ke.co.scxlabs.synchela.ui.components.Field("Actual balance (KES)") {
+            ke.co.scxlabs.synchela.ui.components.TextInput(
+                text, { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' || it == '-' }; error = null }, "0.00",
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+            )
+        }
+        ke.co.scxlabs.synchela.ui.components.FormError(error)
+        ke.co.scxlabs.synchela.ui.components.PillButton(
+            if (busy) "Updating…" else "Update balance",
+            {
+                val negative = text.trim().startsWith("-")
+                val minor = Money.parse(text.trim().removePrefix("-"))?.let { if (negative) -it else it }
+                if (minor == null) {
+                    error = "Enter a valid balance in KES."
+                } else {
+                    busy = true
+                    scope.launch {
+                        repository.syncBalance(account.id, minor).fold(
+                            onSuccess = {
+                                toast("${account.name} balance anchored.")
+                                host.action?.invoke()
+                                onClose()
+                            },
+                            onFailure = { e ->
+                                busy = false
+                                val api = e as? ke.co.scxlabs.synchela.core.network.ApiError
+                                error = if (api?.isOffline == true) "You're offline. This needs a connection." else api?.message ?: "Could not update balance."
+                            },
+                        )
+                    }
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = !busy,
         )
     }
 }

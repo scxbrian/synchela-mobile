@@ -1,5 +1,6 @@
 package ke.co.scxlabs.synchela.ui.screens.categories
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +68,7 @@ fun CategoriesScreen(
     onOpenCategory: (id: String, name: String) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val colors = Synchela.colors
     val snackbar = remember { SnackbarHostState() }
 

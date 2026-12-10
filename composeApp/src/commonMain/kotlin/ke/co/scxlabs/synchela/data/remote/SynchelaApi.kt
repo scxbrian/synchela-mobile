@@ -43,6 +43,11 @@ class SynchelaApi(private val client: ApiClient) {
         },
     )
 
+    /** Liveness only; the reply is {"status":"ok"}. */
+    suspend fun health() {
+        client.get("/health", JsonObject.serializer())
+    }
+
     suspend fun me(): MeDto = client.get("/auth/me", MeDto.serializer())
 
     /**
@@ -52,6 +57,54 @@ class SynchelaApi(private val client: ApiClient) {
      */
     suspend fun revokeToken(deviceName: String) {
         client.delete("/auth/tokens/$deviceName")
+    }
+
+    /** Changes only the fields given; [removeAvatar] sends avatar_url: null. */
+    suspend fun updateProfile(displayName: String? = null, removeAvatar: Boolean = false): MeDto =
+        client.patch(
+            "/auth/me",
+            MeDto.serializer(),
+            buildJsonObject {
+                if (displayName != null) put("display_name", displayName)
+                if (removeAvatar) put("avatar_url", kotlinx.serialization.json.JsonNull)
+            },
+        )
+
+    /** The account's App PIN, 4 to 6 digits. The server keeps only a hash. */
+    suspend fun setPin(pin: String) {
+        client.postIgnoringBody("/auth/pin/set", buildJsonObject { put("pin", pin) })
+    }
+
+    /** 401 for a wrong PIN (not a lost session), 429 once locked for 15 minutes. */
+    suspend fun verifyPin(pin: String) {
+        client.postIgnoringBody("/auth/pin/verify", buildJsonObject { put("pin", pin) })
+    }
+
+    suspend fun changePassword(current: String, new: String) {
+        client.postIgnoringBody("/auth/change-password", buildJsonObject { put("current_password", current); put("new_password", new) })
+    }
+
+    /** POST, not DELETE: the server needs the confirmation in the body. */
+    suspend fun deleteAccount(password: String?, confirmEmail: String?) {
+        client.postIgnoringBody(
+            "/auth/delete-account",
+            buildJsonObject {
+                if (password != null) put("password", password)
+                if (confirmEmail != null) put("confirm_email", confirmEmail)
+            },
+        )
+    }
+
+    suspend fun plan(): PlanDto = client.get("/billing/plan", PlanDto.serializer())
+
+    suspend fun reconcile(): ReconcileDto = client.get("/reconcile", ReconcileDto.serializer())
+
+    suspend fun setAccountBalance(accountId: String, balanceMinor: Long) {
+        client.postIgnoringBody("/accounts/$accountId/balance", buildJsonObject { put("balance_minor", balanceMinor) })
+    }
+
+    suspend fun resetLedger(keepStructure: Boolean) {
+        client.postIgnoringBody("/ledger/reset", buildJsonObject { put("keep_structure", keepStructure) })
     }
 
     // ---- reads ---------------------------------------------------------------------------
@@ -162,6 +215,31 @@ class SynchelaApi(private val client: ApiClient) {
     suspend fun setCategory(transactionId: String, payload: JsonObject) {
         client.patch("/transactions/$transactionId/category", CreatedTransactionDto.serializer(), payload)
     }
+
+    // ---- edits (online only) --------------------------------------------------------------
+    /** Any of title, note, exclude_from_totals; only the fields given change. */
+    suspend fun patchTransaction(id: String, body: JsonObject) {
+        client.patch("/transactions/$id", JsonObject.serializer(), body)
+    }
+
+    suspend fun addRule(matchType: String, matchValue: String, categoryId: String): RuleResultDto =
+        client.post(
+            "/rules",
+            RuleResultDto.serializer(),
+            buildJsonObject {
+                put("match_type", matchType)
+                put("match_value", matchValue)
+                put("category_account_id", categoryId)
+                put("apply_to_existing", true)
+            },
+        )
+
+    suspend fun addToCategory(categoryId: String, transactionIds: List<String>): UpdatedDto =
+        client.post(
+            "/categories/$categoryId/entries",
+            UpdatedDto.serializer(),
+            buildJsonObject { put("transaction_ids", kotlinx.serialization.json.JsonArray(transactionIds.map { kotlinx.serialization.json.JsonPrimitive(it) })) },
+        )
 
     suspend fun ingestSms(payload: JsonObject) {
         client.postIgnoringBody("/ingest/sms", payload)

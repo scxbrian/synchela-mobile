@@ -13,6 +13,8 @@ data class UserDto(
     val id: String,
     val email: String,
     @SerialName("display_name") val displayName: String? = null,
+    @SerialName("avatar_url") val avatarUrl: String? = null,
+    @SerialName("has_password") val hasPassword: Boolean = true,
 )
 
 /** POST /auth/login and /auth/register. `token` is present only when device_name was sent. */
@@ -77,12 +79,65 @@ data class TransactionDetailDto(
     val source: String? = null,
     @SerialName("external_ref") val externalRef: String? = null,
     @SerialName("counterparty_name") val counterpartyName: String? = null,
+    @SerialName("counterparty_ref") val counterpartyRef: String? = null,
     @SerialName("balance_after_minor") val balanceAfterMinor: Long? = null,
     @SerialName("exclude_from_totals") val excludeFromTotals: Boolean = false,
 )
 
 @Serializable
 data class TransactionEnvelopeDto(val transaction: TransactionDetailDto)
+
+/** GET /billing/plan */
+@Serializable
+data class PlanDto(
+    val plan: String = "free",
+    /** "free" | "trialing" | "active" */
+    val status: String = "free",
+    val interval: String? = null,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("trial_days_left") val trialDaysLeft: Int? = null,
+    val limits: PlanLimitsDto = PlanLimitsDto(),
+    val prices: List<PriceDto> = emptyList(),
+    val offer: OfferDto? = null,
+)
+
+@Serializable
+data class PlanLimitsDto(
+    val statements: UsageLimitDto? = null,
+    val rules: UsageLimitDto? = null,
+    val budgets: UsageLimitDto? = null,
+)
+
+@Serializable
+data class PriceDto(val plan: String, @SerialName("amount_minor") val amountMinor: Long = 0)
+
+@Serializable
+data class OfferDto(val label: String? = null)
+
+/** GET /reconcile (Pro): where a provider's SMS balance disagrees with the ledger. */
+@Serializable
+data class ReconcileDto(val providers: List<ReconcileProviderDto> = emptyList())
+
+@Serializable
+data class ReconcileProviderDto(
+    val provider: String,
+    @SerialName("account_id") val accountId: String,
+    val mismatches: List<MismatchDto> = emptyList(),
+)
+
+@Serializable
+data class MismatchDto(
+    @SerialName("transaction_id") val transactionId: String? = null,
+    val reference: String? = null,
+    val title: String? = null,
+    @SerialName("occurred_at") val occurredAt: String? = null,
+    @SerialName("expected_minor") val expectedMinor: Long = 0,
+    @SerialName("reported_minor") val reportedMinor: Long = 0,
+    @SerialName("delta_minor") val deltaMinor: Long = 0,
+    @SerialName("is_root_cause") val isRootCause: Boolean = false,
+    val reason: String? = null,
+    @SerialName("fix_hint") val fixHint: String? = null,
+)
 
 /** GET /overview */
 @Serializable
@@ -283,3 +338,11 @@ data class CategoryDetailDto(
 /** POST /categories/recategorize */
 @Serializable
 data class RecategorizeDto(val updated: Int = 0)
+
+/** POST /rules */
+@Serializable
+data class RuleResultDto(@SerialName("updated_existing_entries") val updatedExistingEntries: Int = 0)
+
+/** POST /categories/{id}/entries */
+@Serializable
+data class UpdatedDto(val updated: Int = 0)

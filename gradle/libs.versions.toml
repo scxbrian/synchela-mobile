@@ -2,6 +2,7 @@
 # first build, check them against the Kotlin Multiplatform wizard (kmp.jetbrains.com) and
 # bump as a set — Kotlin, the Compose plugin and AGP have to agree with each other.
 [versions]
+androidxBiometric = "1.1.0"
 kotlin = "2.2.0"
 agp = "8.8.2"
 composePlugin = "1.8.2"
@@ -18,6 +19,7 @@ androidTargetSdk = "35"
 androidCompileSdk = "35"
 
 [libraries]
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidxBiometric" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }

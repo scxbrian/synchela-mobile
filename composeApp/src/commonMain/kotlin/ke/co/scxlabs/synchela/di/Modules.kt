@@ -15,6 +15,9 @@ import ke.co.scxlabs.synchela.ui.screens.categories.CategoryDetailViewModel
 import ke.co.scxlabs.synchela.ui.screens.insights.InsightsViewModel
 import ke.co.scxlabs.synchela.domain.period.PeriodStore
 import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsViewModel
+import ke.co.scxlabs.synchela.ui.screens.account.AccountViewModel
+import ke.co.scxlabs.synchela.ui.screens.entry.EntryViewModel
+import ke.co.scxlabs.synchela.ui.screens.settings.SettingsViewModel
 import ke.co.scxlabs.synchela.core.network.platformHttpClient
 import ke.co.scxlabs.synchela.core.sync.SyncEngine
 import ke.co.scxlabs.synchela.data.local.createDatabase
@@ -54,6 +57,11 @@ fun appModule(apiBase: String): Module = module {
 
     single { OverviewRepository(db = get(), api = get(), cache = get()) }
     single { ThemePreference(get()) }
+    single { ke.co.scxlabs.synchela.core.prefs.BalancePrivacy(get()) }
+    single { ke.co.scxlabs.synchela.core.network.ConnectionMonitor(get()) }
+    single { ke.co.scxlabs.synchela.core.security.AppLock(vault = get(), biometrics = get(), api = get(), db = get()) }
+    single { ke.co.scxlabs.synchela.data.repository.EditRepository(api = get(), sync = get(), ledger = get()) }
+    single { ke.co.scxlabs.synchela.data.repository.AccountRepository(api = get(), cache = get()) }
     single { LedgerRepository(db = get(), api = get(), cache = get()) }
     single { BudgetsRepository(db = get(), api = get()) }
     single { JsonCache(get()) }
@@ -66,6 +74,9 @@ fun appModule(apiBase: String): Module = module {
     viewModelOf(::OverviewViewModel)
     viewModelOf(::LedgerViewModel)
     viewModelOf(::BudgetsViewModel)
+    viewModelOf(::AccountViewModel)
+    viewModelOf(::EntryViewModel)
+    viewModelOf(::SettingsViewModel)
     viewModelOf(::InsightsViewModel)
     viewModelOf(::CategoriesViewModel)
     viewModelOf(::CategoryDetailViewModel)

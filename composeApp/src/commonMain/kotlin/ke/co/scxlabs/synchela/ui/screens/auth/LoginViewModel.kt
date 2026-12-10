@@ -39,6 +39,8 @@ class LoginViewModel(private val auth: AuthRepository) : ViewModel() {
     fun displayName(value: String) = _state.update { it.copy(displayName = value, error = null) }
     fun password(value: String) = _state.update { it.copy(password = value, error = null) }
 
+    fun setMode(mode: Mode) = _state.update { it.copy(mode = mode, error = null) }
+
     fun switchMode() = _state.update {
         it.copy(mode = if (it.mode == Mode.SIGN_IN) Mode.SIGN_UP else Mode.SIGN_IN, error = null)
     }

@@ -14,6 +14,14 @@ import kotlin.test.assertTrue
 class MoneyTest {
 
     @Test
+    fun plainIsWhatAnAmountBoxShows() {
+        kotlin.test.assertEquals("1250.50", Money.plain(125_050))
+        kotlin.test.assertEquals("1200", Money.plain(120_000))
+        kotlin.test.assertEquals("0.05", Money.plain(5))
+        kotlin.test.assertEquals(125_050L, Money.parse(Money.plain(125_050)))
+    }
+
+    @Test
     fun an_amount_reads_as_the_web_app_writes_it() {
         assertEquals("KES 1,250.50", Money.format(125050))
         assertEquals("KES 0.00", Money.format(0))

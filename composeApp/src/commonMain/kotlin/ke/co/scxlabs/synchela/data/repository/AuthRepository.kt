@@ -43,7 +43,7 @@ class AuthRepository(
         if (tokens.current() == null) return null
         return try {
             val fresh = api.me().user
-            val session = Session(fresh.id, fresh.email, fresh.displayName)
+            val session = fresh.toSession()
             remember(session)
             _session.value = session
             null
@@ -54,12 +54,13 @@ class AuthRepository(
     }
 
     suspend fun signIn(email: String, password: String): Result<Session> = runCatching {
-        val answer = api.login(email.trim(), password, device.name)
+        val name = sessionDeviceName()
+        val answer = api.login(email.trim(), password, name)
         val token = answer.token
             ?: throw ApiError.BadResponse("The server did not issue a device token.")
         tokens.save(token)
-        rememberDeviceName(device.name)
-        val session = Session(answer.user.id, answer.user.email, answer.user.displayName)
+        rememberDeviceName(name)
+        val session = answer.user.toSession()
         remember(session)
         _session.value = session
         session
@@ -67,12 +68,13 @@ class AuthRepository(
 
     suspend fun signUp(email: String, displayName: String, password: String): Result<Session> =
         runCatching {
-            val answer = api.register(email.trim(), displayName.trim(), password, device.name)
+            val name = sessionDeviceName()
+            val answer = api.register(email.trim(), displayName.trim(), password, name)
             val token = answer.token
                 ?: throw ApiError.BadResponse("The server did not issue a device token.")
             tokens.save(token)
-            rememberDeviceName(device.name)
-            val session = Session(answer.user.id, answer.user.email, answer.user.displayName)
+            rememberDeviceName(name)
+            val session = answer.user.toSession()
             remember(session)
             _session.value = session
             session
@@ -88,6 +90,39 @@ class AuthRepository(
         signOutLocally()
     }
 
+    /** "Edit Display Name". */
+    suspend fun updateName(name: String): Result<Unit> = runCatching {
+        adopt(api.updateProfile(displayName = name.trim()).user)
+    }
+
+    suspend fun removePhoto(): Result<Unit> = runCatching { adopt(api.updateProfile(removeAvatar = true).user) }
+
+    /** Other browser sessions end; this phone's device token keeps working. */
+    suspend fun changePassword(current: String, new: String): Result<Unit> =
+        runCatching { api.changePassword(current, new) }
+
+    /** Erases the account on the server, then everything on this phone. */
+    suspend fun deleteAccount(password: String?, confirmEmail: String?): Result<Unit> = runCatching {
+        api.deleteAccount(password, confirmEmail)
+        signOutLocally()
+    }
+
+    private fun adopt(user: ke.co.scxlabs.synchela.data.remote.UserDto) {
+        val session = user.toSession()
+        remember(session)
+        _session.value = session
+    }
+
+    /**
+     * "Infinix X6833 · 4F2A". The server keeps signed-out tokens and allows one row per name,
+     * so signing in again under the bare phone name was refused (a 500). A fresh tag for each
+     * sign-in keeps the name recognisable and never collides with an old one.
+     */
+    private fun sessionDeviceName(): String {
+        val tag = (1..4).map { "0123456789ABCDEF"[kotlin.random.Random.nextInt(16)] }.joinToString("")
+        return "${device.name.trim().take(70)} · $tag"
+    }
+
     private fun signOutLocally() {
         tokens.clear()
         db.wipe()
@@ -99,12 +134,14 @@ class AuthRepository(
         db.syncQueries.putState(KEY_USER_ID, session.userId, now)
         db.syncQueries.putState(KEY_EMAIL, session.email, now)
         db.syncQueries.putState(KEY_NAME, session.displayName, now)
+        db.syncQueries.putState(KEY_AVATAR, session.avatarUrl, now)
+        db.syncQueries.putState(KEY_HAS_PASSWORD, session.hasPassword.toString(), now)
     }
 
     private fun readRemembered(): Session? {
         val id = state(KEY_USER_ID) ?: return null
         val email = state(KEY_EMAIL) ?: return null
-        return Session(id, email, state(KEY_NAME))
+        return Session(id, email, state(KEY_NAME), state(KEY_AVATAR), state(KEY_HAS_PASSWORD) != "false")
     }
 
     private fun rememberDeviceName(name: String) =
@@ -118,7 +155,12 @@ class AuthRepository(
     private companion object {
         const val KEY_USER_ID = "session.user_id"
         const val KEY_EMAIL = "session.email"
+        const val KEY_AVATAR = "session.avatar"
+        const val KEY_HAS_PASSWORD = "session.has_password"
         const val KEY_NAME = "session.display_name"
         const val KEY_DEVICE = "session.device_name"
     }
 }
+
+private fun ke.co.scxlabs.synchela.data.remote.UserDto.toSession() =
+    Session(id, email, displayName, avatarUrl, hasPassword)

@@ -13,4 +13,6 @@ actual val platformModule: Module = module {
     single<TokenStore> { KeychainTokenStore() }
     single<DriverFactory> { IosDriverFactory() }
     single<DeviceInfo> { IosDeviceInfo() }
+    single<ke.co.scxlabs.synchela.core.security.Biometrics> { ke.co.scxlabs.synchela.security.IosBiometrics() }
+    single<ke.co.scxlabs.synchela.core.security.PinVault> { ke.co.scxlabs.synchela.security.IosPinVault() }
 }

@@ -30,6 +30,12 @@ object Money {
         }
     }
 
+    /** For an input box: 125050 -> "1250.50", 120000 -> "1200". No grouping, no currency. */
+    fun plain(minor: Long): String {
+        val cents = minor % 100
+        return if (cents == 0L) (minor / 100).toString() else "${minor / 100}.${cents.toString().padStart(2, '0')}"
+    }
+
     /** "1,250.50" or "KES 1250.5" -> 125050. Null for anything that is not a plain amount. */
     fun parse(input: String?): Long? {
         val text = (input ?: "")

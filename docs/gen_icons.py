@@ -1,7 +1,8 @@
 import sys, re, xml.etree.ElementTree as ET
-src, out = sys.argv[1], sys.argv[2]
+# Usage: gen_icons.py <icons.svg> [<more.svg> ...] <out.kt>. Later files add symbols (docs/icons-extra.svg).
+*srcs, out = sys.argv[1:]
 NS = "{http://www.w3.org/2000/svg}"
-root = ET.parse(src).getroot()
+roots = [ET.parse(s).getroot() for s in srcs]
 def f(v): return float(v)
 def rect_d(e):
     x,y,w,h = (f(e.get(k,0)) for k in ("x","y","width","height"))
@@ -19,7 +20,7 @@ def name_kt(n):
     parts = n.split("-"); return parts[0] + "".join(p.capitalize() for p in parts[1:])
 lines = []
 names = []
-for sym in root.iter(NS+"symbol"):
+for sym in (x for r in roots for x in r.iter(NS+"symbol")):
     sid = sym.get("id"); names.append(sid)
     sw = sym.get("stroke-width", "1.75"); sfill = sym.get("fill", "none")
     parts = []

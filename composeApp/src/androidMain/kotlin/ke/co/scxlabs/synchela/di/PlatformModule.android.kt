@@ -14,4 +14,6 @@ actual val platformModule: Module = module {
     single<TokenStore> { AndroidTokenStore(androidContext()) }
     single<DriverFactory> { AndroidDriverFactory(androidContext()) }
     single<DeviceInfo> { AndroidDeviceInfo() }
+    single<ke.co.scxlabs.synchela.core.security.Biometrics> { ke.co.scxlabs.synchela.security.AndroidBiometrics(androidContext()) }
+    single<ke.co.scxlabs.synchela.core.security.PinVault> { ke.co.scxlabs.synchela.security.AndroidPinVault(androidContext()) }
 }

@@ -29,3 +29,22 @@ class ThemePreference(private val db: SynchelaDatabase) {
         const val KEY = "pref.theme"
     }
 }
+
+/**
+ * "Hide Balances on Home": masks the balance figures for use in public. Per device, like the
+ * web's localStorage flag.
+ */
+class BalancePrivacy(private val db: SynchelaDatabase) {
+    val hidden: Flow<Boolean> = db.syncQueries.getState(KEY)
+        .asFlow()
+        .mapToOneOrNull(Dispatchers.Default)
+        .map { it?.state_value == "true" }
+
+    fun set(hidden: Boolean) {
+        db.syncQueries.putState(KEY, hidden.toString(), Nairobi.nowEpochMillis())
+    }
+
+    private companion object {
+        const val KEY = "pref.hide_balances"
+    }
+}

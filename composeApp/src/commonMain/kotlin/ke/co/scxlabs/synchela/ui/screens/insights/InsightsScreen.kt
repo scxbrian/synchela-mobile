@@ -1,5 +1,6 @@
 package ke.co.scxlabs.synchela.ui.screens.insights
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,7 @@ fun InsightsScreen(
     onOpen: (SignalTarget) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val colors = Synchela.colors
     val snap = state.data
 

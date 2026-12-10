@@ -1,6 +1,13 @@
 package ke.co.scxlabs.synchela.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.runtime.LaunchedEffect
+import ke.co.scxlabs.synchela.core.network.Connection
+import kotlinx.coroutines.delay
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
@@ -50,7 +57,6 @@ import ke.co.scxlabs.synchela.ui.theme.Synchela
 val LocalToast = compositionLocalOf<(String) -> Unit> { {} }
 
 /** What the header's status dot says. */
-enum class SyncStatus { SYNCED, PENDING, OFFLINE }
 
 /**
  * The web's .topbar: avatar on the left, the screen title (or, on Home, the logo) in the
@@ -62,12 +68,15 @@ fun TopBar(
     title: String,
     displayName: String,
     home: Boolean,
-    status: SyncStatus,
+    connection: Connection,
+    pending: Int,
+    onCheckConnection: () -> Unit,
     onAvatar: () -> Unit,
     onSettings: () -> Unit,
     onLogo: () -> Unit,
     greeting: String,
     settingsActive: Boolean = false,
+    avatarUrl: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Synchela.colors
@@ -77,26 +86,31 @@ fun TopBar(
             .fillMaxWidth()
             .padding(start = Synchela.space.s4, end = Synchela.space.s4, top = Synchela.space.s4, bottom = Synchela.space.s2),
     ) {
-        // Left: avatar, or the greeting pill on Home.
+        // Left: on Home the avatar opens into the "Good evening / Brian" pill, then folds back
+        // to the avatar after 2.5 s (the web's bindProfilePill). Elsewhere it is just the avatar.
+        var greetOpen by remember { mutableStateOf(home) }
+        LaunchedEffect(home) {
+            greetOpen = home
+            if (home) {
+                delay(2500)
+                greetOpen = false
+            }
+        }
+        val pillFill by animateColorAsState(if (greetOpen) colors.surface2 else colors.surface2.copy(alpha = 0f))
+        val pillEnd by animateDpAsState(if (greetOpen) 14.dp else 0.dp)
         Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .widthIn(max = 220.dp)
                 .clip(RoundedCornerShape(Synchela.shapes.pill))
-                .background(if (home) colors.surface2 else Color.Transparent)
+                .background(pillFill)
                 .clickable(onClick = onAvatar)
-                .padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = if (home) 14.dp else 4.dp),
+                .padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = pillEnd),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier.size(38.dp).clip(CircleShape).background(colors.accent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(initial, color = Color.White, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.ExtraBold)
-            }
-            if (home) {
-                Column {
+            Avatar(displayName, avatarUrl, 38.dp)
+            AnimatedVisibility(greetOpen, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+                Column(Modifier.padding(start = 10.dp)) {
                     Text(greeting, color = colors.ink3, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(
                         text = displayName.substringBefore(' '),
@@ -139,29 +153,7 @@ fun TopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .surface(CircleShape, depth = Depth.TILE)
-                    .semantics {
-                        contentDescription = when (status) {
-                            SyncStatus.SYNCED -> "Up to date"
-                            SyncStatus.PENDING -> "Changes waiting to send"
-                            SyncStatus.OFFLINE -> "Offline"
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(9.dp).clip(CircleShape).background(
-                        when (status) {
-                            SyncStatus.SYNCED -> colors.pos
-                            SyncStatus.PENDING -> colors.warn
-                            SyncStatus.OFFLINE -> colors.ink3
-                        },
-                    ),
-                )
-            }
+            ConnectionPill(connection, pending, onCheckConnection)
             Box(
                 modifier = Modifier
                     .size(36.dp)
@@ -172,6 +164,57 @@ fun TopBar(
             ) {
                 Glyph("settings", if (settingsActive) colors.accent else colors.ink, size = 20.dp)
             }
+        }
+    }
+}
+
+/**
+ * The web's #conn-status: a dot that opens to say "Connected" (or "Offline", "Checking…") and
+ * folds back to the dot 2.5 s later. Tapping opens it again and re-asks the server. Changes
+ * still waiting to send turn it amber, since "Connected" alone would hide them.
+ */
+@Composable
+private fun ConnectionPill(connection: Connection, pending: Int, onCheck: () -> Unit) {
+    val colors = Synchela.colors
+    val label = when {
+        connection == Connection.CHECKING -> "Checking…"
+        connection == Connection.OFFLINE -> "Offline"
+        pending > 0 -> "$pending to send"
+        else -> "Connected"
+    }
+    val dot = when {
+        connection == Connection.CHECKING -> colors.ink3
+        connection == Connection.OFFLINE -> colors.negInk
+        pending > 0 -> colors.warn
+        else -> colors.pos
+    }
+    var open by remember { mutableStateOf(true) }
+    var pokes by remember { mutableStateOf(0) }
+    LaunchedEffect(label, pokes) {
+        open = true
+        if (connection != Connection.CHECKING) {
+            delay(2500)
+            open = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .surface(RoundedCornerShape(Synchela.shapes.pill), depth = Depth.TILE)
+            .pressable {
+                pokes++
+                onCheck()
+            }
+            .padding(horizontal = 13.5.dp)
+            .semantics { contentDescription = "Server status: $label" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(dot))
+        AnimatedVisibility(open, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
+            Text(
+                label, color = colors.ink, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.Bold, maxLines = 1,
+                modifier = Modifier.padding(start = 7.dp),
+            )
         }
     }
 }

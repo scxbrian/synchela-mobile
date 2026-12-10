@@ -1,5 +1,6 @@
 package ke.co.scxlabs.synchela.ui.screens.ledger
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ fun LedgerScreen(
     listState: LazyListState = rememberLazyListState(),
 ) {
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val colors = Synchela.colors
     val searching = state.query.isNotBlank()
     val groups = DayGroups.of(state.transactions)

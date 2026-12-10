@@ -269,6 +269,80 @@ object SynchelaIcons {
             p("M4 20c1.8-3.6 5-5.5 8-5.5s6.2 1.9 8 5.5", fill = false, stroke = true, width = 1.75f)
         }
     }
+    val eyeOff: ImageVector by lazy {
+        icon("eye-off") {
+            p("M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94", fill = false, stroke = true, width = 2f)
+            p("M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19", fill = false, stroke = true, width = 2f)
+            p("M1 1L23 23", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val lock: ImageVector by lazy {
+        icon("lock") {
+            p("M5.0 11.0H19.0A2.0 2.0 0 0 1 21.0 13.0V20.0A2.0 2.0 0 0 1 19.0 22.0H5.0A2.0 2.0 0 0 1 3.0 20.0V13.0A2.0 2.0 0 0 1 5.0 11.0Z", fill = false, stroke = true, width = 2f)
+            p("M7 11V7a5 5 0 0 1 10 0v4", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val shield: ImageVector by lazy {
+        icon("shield") {
+            p("M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val arrowLeft: ImageVector by lazy {
+        icon("arrow-left") {
+            p("M19 12H5M12 19l-7-7 7-7", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val copy: ImageVector by lazy {
+        icon("copy") {
+            p("M11.0 9.0H20.0A2.0 2.0 0 0 1 22.0 11.0V20.0A2.0 2.0 0 0 1 20.0 22.0H11.0A2.0 2.0 0 0 1 9.0 20.0V11.0A2.0 2.0 0 0 1 11.0 9.0Z", fill = false, stroke = true, width = 2f)
+            p("M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val upload: ImageVector by lazy {
+        icon("upload") {
+            p("M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val file: ImageVector by lazy {
+        icon("file") {
+            p("M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", fill = false, stroke = true, width = 2f)
+            p("M14 2v6h6M16 13H8M16 17H8", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val chevronDown: ImageVector by lazy {
+        icon("chevron-down") {
+            p("M6 9l6 6 6-6", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val check: ImageVector by lazy {
+        icon("check") {
+            p("M20 6L9 17l-5-5", fill = false, stroke = true, width = 2.5f)
+        }
+    }
+    val fingerprint: ImageVector by lazy {
+        icon("fingerprint") {
+            p("M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4", fill = false, stroke = true, width = 2f)
+            p("M14 13.12c0 2.38 0 6.38-1 8.88", fill = false, stroke = true, width = 2f)
+            p("M17.29 21.02c.12-.6.43-2.3.5-3.02", fill = false, stroke = true, width = 2f)
+            p("M2 12a10 10 0 0 1 18-6", fill = false, stroke = true, width = 2f)
+            p("M2 16h.01", fill = false, stroke = true, width = 2f)
+            p("M21.8 16c.2-2 .131-5.354 0-6", fill = false, stroke = true, width = 2f)
+            p("M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2", fill = false, stroke = true, width = 2f)
+            p("M8.65 22c.21-.66.45-1.32.57-2", fill = false, stroke = true, width = 2f)
+            p("M9 6.8a6 6 0 0 1 9 5.2v2", fill = false, stroke = true, width = 2f)
+        }
+    }
+    val face: ImageVector by lazy {
+        icon("face") {
+            p("M3 7V5a2 2 0 0 1 2-2h2", fill = false, stroke = true, width = 2f)
+            p("M17 3h2a2 2 0 0 1 2 2v2", fill = false, stroke = true, width = 2f)
+            p("M21 17v2a2 2 0 0 1-2 2h-2", fill = false, stroke = true, width = 2f)
+            p("M7 21H5a2 2 0 0 1-2-2v-2", fill = false, stroke = true, width = 2f)
+            p("M8 14s1.5 2 4 2 4-2 4-2", fill = false, stroke = true, width = 2f)
+            p("M9 9h.01", fill = false, stroke = true, width = 2f)
+            p("M15 9h.01", fill = false, stroke = true, width = 2f)
+        }
+    }
 
     /** By the web's name, so data that names a glyph ("cart", "sim") finds it. */
     val byName: Map<String, ImageVector> by lazy {
@@ -312,6 +386,17 @@ object SynchelaIcons {
         "education" to education,
         "settings" to settings,
         "user" to user,
+        "eye-off" to eyeOff,
+        "lock" to lock,
+        "shield" to shield,
+        "arrow-left" to arrowLeft,
+        "copy" to copy,
+        "upload" to upload,
+        "file" to file,
+        "chevron-down" to chevronDown,
+        "check" to check,
+        "fingerprint" to fingerprint,
+        "face" to face,
         )
     }
 }

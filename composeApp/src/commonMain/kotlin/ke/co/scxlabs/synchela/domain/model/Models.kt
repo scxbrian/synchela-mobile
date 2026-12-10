@@ -1,7 +1,15 @@
 package ke.co.scxlabs.synchela.domain.model
 
 /** The signed-in person. */
-data class Session(val userId: String, val email: String, val displayName: String?)
+data class Session(
+    val userId: String,
+    val email: String,
+    val displayName: String?,
+    /** A data: URL (a small JPEG) the web uploads; null when there is no photo. */
+    val avatarUrl: String? = null,
+    /** False for Google-only accounts, which confirm deletion by email instead of password. */
+    val hasPassword: Boolean = true,
+)
 
 /** An account as the overview lists it: `type` is already resolved by the server. */
 data class AccountSummary(

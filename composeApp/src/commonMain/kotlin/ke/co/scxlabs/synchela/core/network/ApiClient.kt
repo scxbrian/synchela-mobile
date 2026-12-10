@@ -107,9 +107,9 @@ private suspend fun exchange(
     val text = response.bodyAsText()
     val status = response.status.value
 
-    // A wrong password is also a 401, but that is an answer to a question, not a lost
-    // session, so the sign-in calls are left to their caller.
-    if (status == 401 && path != "/auth/login" && path != "/auth/register") {
+    // A wrong password (or App PIN) is also a 401, but that is an answer to a question, not a
+    // lost session, so those calls are left to their caller.
+    if (status == 401 && path !in ANSWER_401) {
         _unauthorized.tryEmit(Unit)
     }
     if (status !in 200..299) {
@@ -144,6 +144,8 @@ private fun errorFrom(text: String, status: Int): Pair<String, String> {
 }
 
 companion object {
+    private val ANSWER_401 = setOf("/auth/login", "/auth/register", "/auth/pin/verify")
+
     val DefaultJson: Json = Json {
         ignoreUnknownKeys = true   // the server may add fields before the app knows them
         explicitNulls = false

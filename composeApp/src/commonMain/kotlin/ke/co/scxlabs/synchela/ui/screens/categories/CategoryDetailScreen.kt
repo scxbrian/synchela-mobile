@@ -1,6 +1,12 @@
 package ke.co.scxlabs.synchela.ui.screens.categories
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,10 +70,15 @@ fun CategoryDetailScreen(
 ) {
     LaunchedEffect(categoryId) { viewModel.show(categoryId) }
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val colors = Synchela.colors
     val toast = LocalToast.current
     val data = state.data
     val name = data?.category?.name ?: fallbackName
+    var adding by remember { mutableStateOf(false) }
+    if (adding && data != null) {
+        AddEntriesSheet(data.category.id, data.category.name, data.category.kind, onClose = { added -> adding = false; if (added) viewModel.refresh() })
+    }
 
     LaunchedEffect(state.deleted) {
         if (state.deleted) {
@@ -86,7 +97,7 @@ fun CategoryDetailScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3),
             ) {
-                RoundButton("chevron-left", "Back to categories", size = 40, onClick = onBack)
+                RoundButton("arrow-left", "Back to categories", size = 40, fill = androidx.compose.ui.graphics.Color.Transparent, tint = colors.ink, onClick = onBack)
                 Column(Modifier.weight(1f)) {
                     Text(name, color = colors.ink, fontSize = Synchela.fontSizes.lg, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Eyebrow(subtitle(data))
@@ -122,8 +133,8 @@ fun CategoryDetailScreen(
             ) {
                 Text("Transactions", color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Eyebrow("${data.transactions.size} shown")
-                RoundButton("plus", "Add entries to this category", fill = colors.ink, tint = colors.onInk) {
-                    toast("Moving entries into a category arrives with editing.")
+                RoundButton("plus", "Add entries to this category", fill = androidx.compose.ui.graphics.Color.Transparent, tint = colors.ink) {
+                    adding = true
                 }
             }
         }
@@ -208,8 +219,8 @@ private fun Totals(data: CategoryDetailDto, modifier: Modifier = Modifier) {
     val colors = Synchela.colors
     Card(modifier.fillMaxWidth(), padding = androidx.compose.foundation.layout.PaddingValues(Synchela.space.s5)) {
         Row(Modifier.fillMaxWidth()) {
-            Stat("Total amount in", Money.format(s.totalInMinor, cents = false), colors.posInk, null, Modifier.weight(1f))
-            Stat("Total amount out", Money.format(s.totalOutMinor, cents = false), colors.negInk, null, Modifier.weight(1f))
+            Stat("Total amount in", Money.format(s.totalInMinor, cents = false), colors.ink, null, Modifier.weight(1f))
+            Stat("Total amount out", Money.format(s.totalOutMinor, cents = false), colors.ink, null, Modifier.weight(1f))
         }
         Spacer(Modifier.height(Synchela.space.s5))
         Row(Modifier.fillMaxWidth()) {
@@ -237,5 +248,86 @@ private fun Stat(label: String, value: String, valueColor: Color, meta: String?,
         Eyebrow(label)
         Text(value, color = valueColor, fontSize = Synchela.fontSizes.xl, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         if (meta != null) Text(meta, color = Synchela.colors.ink2, fontSize = Synchela.fontSizes.sm, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The web's entry picker (category-detail.js): search every entry of this kind, tick the ones
+ * that belong here, and move them in one go. Entries already in the category are left out.
+ */
+@Composable
+private fun AddEntriesSheet(categoryId: String, categoryName: String, kind: String, onClose: (added: Boolean) -> Unit) {
+    val colors = Synchela.colors
+    val toast = LocalToast.current
+    val edits = org.koin.compose.koinInject<ke.co.scxlabs.synchela.data.repository.EditRepository>()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<ke.co.scxlabs.synchela.data.remote.TransactionDto>?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(query) {
+        kotlinx.coroutines.delay(if (query.isEmpty()) 0 else 300)
+        results = null
+        picked = emptySet()
+        edits.candidates(kind, query).fold(
+            onSuccess = { list -> results = list.filter { it.category != categoryName }; error = null },
+            onFailure = { e -> results = emptyList(); error = e.message },
+        )
+    }
+
+    ke.co.scxlabs.synchela.ui.components.Sheet("Add to $categoryName", { onClose(false) }) {
+        ke.co.scxlabs.synchela.ui.components.TextInput(query, { query = it }, "Search payee, reference or amount", clearable = true)
+        val list = results
+        when {
+            list == null -> Text("Searching…", color = colors.ink3, fontSize = Synchela.fontSizes.sm)
+            error != null -> ke.co.scxlabs.synchela.ui.components.FormError(error)
+            list.isEmpty() -> Text("Nothing to add${if (query.isBlank()) "" else " for \"$query\""}.", color = colors.ink3, fontSize = Synchela.fontSizes.sm)
+            else -> {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Eyebrow("${list.size} ${if (list.size == 1) "entry" else "entries"}${if (list.size == 100) " (first 100)" else ""}", Modifier.weight(1f))
+                    val all = picked.size == list.size
+                    ke.co.scxlabs.synchela.ui.components.ChipButton(if (all) "Clear" else "Select all", { picked = if (all) emptySet() else list.map { it.id }.toSet() })
+                }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Synchela.shapes.tile)).background(colors.surface2)) {
+                    list.forEach { t ->
+                        val on = t.id in picked
+                        Row(
+                            Modifier.fillMaxWidth().pressable { picked = if (on) picked - t.id else picked + t.id }.padding(end = Synchela.space.s4),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            androidx.compose.material3.Checkbox(on, { picked = if (on) picked - t.id else picked + t.id }, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.ink3))
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title, color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    listOfNotNull(runCatching { ke.co.scxlabs.synchela.domain.format.Dates.formatDay(t.occurredOn) }.getOrNull(), t.category ?: "Uncategorised").joinToString(" · "),
+                                    color = colors.ink3, fontSize = Synchela.fontSizes.xs, maxLines = 1,
+                                )
+                            }
+                            Text(ke.co.scxlabs.synchela.domain.format.Money.format(t.amountMinor, cents = false), color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        ke.co.scxlabs.synchela.ui.components.PillButton(
+            when {
+                busy -> "Adding…"
+                picked.isEmpty() -> "Choose entries to add"
+                else -> "Add ${picked.size} ${if (picked.size == 1) "entry" else "entries"}"
+            },
+            {
+                busy = true
+                scope.launch {
+                    edits.addToCategory(categoryId, picked.toList()).fold(
+                        onSuccess = { n -> toast("Added $n ${if (n == 1) "entry" else "entries"} to $categoryName."); onClose(true) },
+                        onFailure = { e -> toast(e.message ?: "Could not add selected entries."); busy = false },
+                    )
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = !busy && picked.isNotEmpty(),
+        )
     }
 }

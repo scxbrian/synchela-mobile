@@ -44,7 +44,14 @@ import ke.co.scxlabs.synchela.data.remote.TransactionDetailDto
 import ke.co.scxlabs.synchela.data.repository.LedgerRepository
 import ke.co.scxlabs.synchela.domain.format.Dates
 import ke.co.scxlabs.synchela.domain.format.Money
+import ke.co.scxlabs.synchela.ui.components.Field
+import ke.co.scxlabs.synchela.ui.components.FormError
 import ke.co.scxlabs.synchela.ui.components.Glyph
+import ke.co.scxlabs.synchela.ui.components.PillButton
+import ke.co.scxlabs.synchela.ui.components.Sheet
+import ke.co.scxlabs.synchela.ui.components.TextInput
+import androidx.compose.ui.text.withStyle
+import kotlinx.coroutines.launch
 import ke.co.scxlabs.synchela.ui.components.LocalToast
 import ke.co.scxlabs.synchela.ui.components.Notice
 import ke.co.scxlabs.synchela.ui.components.NoticeTone
@@ -67,7 +74,11 @@ fun TransactionDetailScreen(
     onBack: () -> Unit,
     onSearchLedger: (String) -> Unit = {},
     repository: LedgerRepository = koinInject(),
+    edits: ke.co.scxlabs.synchela.data.repository.EditRepository = koinInject(),
+    categoriesRepo: ke.co.scxlabs.synchela.data.repository.CategoriesRepository = koinInject(),
 ) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var editing by remember { mutableStateOf<String?>(null) }
     val detail by repository.observeDetail(transactionId).collectAsState(initial = null)
     val cached by repository.observeOne(transactionId).collectAsState(initial = null)
     var error by remember { mutableStateOf<String?>(null) }
@@ -97,7 +108,7 @@ fun TransactionDetailScreen(
     ) {
         // .tx-topbar
         Row(Modifier.fillMaxWidth().padding(top = Synchela.space.s2), verticalAlignment = Alignment.CenterVertically) {
-            GhostButton("Back", onClick = onBack) { Glyph("chevron-left", colors.ink, size = 22.dp) }
+            GhostButton("Back", onClick = onBack) { Glyph("arrow-left", colors.ink, size = 22.dp) }
             Text("Transaction", color = colors.ink, fontSize = Synchela.fontSizes.lg, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = Synchela.space.s2))
             GhostButton("Share receipt", onClick = { toast("Sharing a receipt arrives in a later update.") }) {
                 Text("↗", color = colors.ink, fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -120,38 +131,187 @@ fun TransactionDetailScreen(
                     GhostButton("Copy reference code", onClick = {
                         clipboard.setText(AnnotatedString(ref))
                         toast("Copied $ref")
-                    }) { Text("⧉", color = colors.ink2, fontSize = 18.sp) }
+                    }) { Glyph("copy", colors.ink2, size = 18.dp) }
                 })
             }
             Item("tag", "Transaction fee", Money.format(tx.feeMinor, cents = true))
             tx.balanceAfterMinor?.let { Item("wallet", "Balance after", Money.format(it, cents = true), last = true) }
         }
 
-        val later = { toast("Editing arrives in the next update.") }
         Section("Your notes") {
-            Item("✎", "Name", tx.title, action = { GhostButton("Edit name", onClick = later) { Glyph("edit", colors.ink2, size = 18.dp) } })
+            Item("✎", "Name", tx.title, action = { GhostButton("Edit name", onClick = { editing = "name" }) { Glyph("edit", colors.ink2, size = 18.dp) } })
             if (tx.kind == "income" || tx.kind == "expense") {
                 Item("tag", "Category", tx.category ?: "Uncategorised", action = {
-                    GhostButton("Change category", onClick = later) { Glyph("chevron-right", colors.ink2, size = 18.dp) }
+                    GhostButton("Change category", onClick = { editing = "category" }) { Glyph("chevron-right", colors.ink2, size = 18.dp) }
                 })
             }
             Item("≡", "Note", tx.note?.takeIf { it.isNotBlank() } ?: "Add a note", action = {
-                GhostButton("Edit note", onClick = later) { Glyph("edit", colors.ink2, size = 18.dp) }
+                GhostButton("Edit note", onClick = { editing = "note" }) { Glyph("edit", colors.ink2, size = 18.dp) }
             })
+            var counted by remember(tx.excludeFromTotals) { mutableStateOf(!tx.excludeFromTotals) }
+            var switching by remember { mutableStateOf(false) }
             Item(
                 "⊘",
                 "Count in totals",
-                if (tx.excludeFromTotals) "Excluded from income, spending, and insights" else "Included in period income, spending, and insights",
+                if (!counted) "Excluded from income, spending, and insights" else "Included in period income, spending, and insights",
                 last = true,
                 action = {
                     Switch(
-                        checked = !tx.excludeFromTotals,
-                        onCheckedChange = { later() },
+                        checked = counted,
+                        enabled = !switching,
+                        onCheckedChange = { next ->
+                            counted = next
+                            switching = true
+                            scope.launch {
+                                edits.setCounted(tx.id, next).fold(
+                                    onSuccess = { toast(if (next) "Included in totals." else "Excluded from totals.") },
+                                    onFailure = { e -> counted = !next; toast(e.message ?: "Could not update setting.") },
+                                )
+                                switching = false
+                            }
+                        },
                         colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = Color.White),
                     )
                 },
             )
         }
+    }
+
+    val current = tx ?: return
+    when (editing) {
+        "name" -> TextEditSheet("Edit name", "Name", current.title, "e.g. Naivas Westlands", required = true, onClose = { editing = null }) { value ->
+            edits.rename(current.id, value).map { "Name updated." }
+        }
+        "note" -> TextEditSheet("Edit note", "Note", current.note.orEmpty(), "Receipt # or details", required = false, onClose = { editing = null }) { value ->
+            edits.setNote(current.id, value.ifBlank { null }).map { "Note saved." }
+        }
+        "category" -> CategorySheet(current, categoriesRepo, edits, onClose = { editing = null })
+    }
+}
+
+/** One text field and Save; [save] returns the toast to show, or the error. */
+@Composable
+private fun TextEditSheet(
+    title: String,
+    label: String,
+    initial: String,
+    placeholder: String,
+    required: Boolean,
+    onClose: () -> Unit,
+    save: suspend (String) -> Result<String>,
+) {
+    val toast = LocalToast.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var text by remember { mutableStateOf(initial) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Sheet(title, onClose) {
+        Field(label) { TextInput(text, { text = it; error = null }, placeholder) }
+        FormError(error)
+        PillButton(
+            if (busy) "Saving…" else "Save",
+            {
+                busy = true
+                scope.launch {
+                    save(text.trim()).fold(
+                        onSuccess = { toast(it); onClose() },
+                        onFailure = { e -> error = e.message; busy = false },
+                    )
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = !busy && (!required || text.isNotBlank()),
+        )
+    }
+}
+
+private val PHONE = Regex("^(?:\\+?254|0)[17]\\d{8}$")
+
+/** The web's extractRuleTarget: who "always categorise this way" should match on. */
+private data class RuleTarget(val matchType: String, val matchValue: String, val label: String)
+
+private fun ruleTarget(tx: TransactionDetailDto): RuleTarget? {
+    val ref = tx.counterpartyRef?.trim().orEmpty()
+    if (ref.isNotEmpty()) {
+        val digits = ref.replace(Regex("[\\s\\-()]"), "")
+        return if (PHONE.matches(digits)) RuleTarget("counterparty_ref", digits, digits) else RuleTarget("counterparty_ref", ref, "Account/Till $ref")
+    }
+    val name = (tx.counterpartyName ?: tx.title).replace(Regex("^(?:Sent to|Received from)\\s+", RegexOption.IGNORE_CASE), "").trim()
+    if (name.isEmpty()) return null
+    val digits = name.replace(Regex("[\\s\\-()]"), "")
+    return if (PHONE.matches(digits)) RuleTarget("counterparty_ref", digits, digits) else RuleTarget("merchant_key", name, name)
+}
+
+/** Pick a category of the entry's kind, and optionally remember the payee for next time. */
+@Composable
+private fun CategorySheet(
+    tx: TransactionDetailDto,
+    categoriesRepo: ke.co.scxlabs.synchela.data.repository.CategoriesRepository,
+    edits: ke.co.scxlabs.synchela.data.repository.EditRepository,
+    onClose: () -> Unit,
+) {
+    val colors = Synchela.colors
+    val toast = LocalToast.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val all by categoriesRepo.observeAccounts().collectAsState(initial = null)
+    LaunchedEffect(Unit) { categoriesRepo.refreshAccounts() }
+    val options = all?.accounts.orEmpty().filter { it.kind == tx.kind && !it.archived }
+    var chosen by remember { mutableStateOf(options.firstOrNull { it.name == tx.category }?.id) }
+    val target = remember(tx) { ruleTarget(tx) }
+    var remember by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Sheet("Change category", onClose) {
+        if (options.isEmpty()) Text(if (all == null) "Loading categories…" else "No ${tx.kind} categories yet. Add one on the Categories tab.", color = colors.ink2, fontSize = Synchela.fontSizes.sm)
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Synchela.shapes.tile)).background(colors.surface2)) {
+            options.forEach { c ->
+                val on = c.id == chosen || (chosen == null && c.name == tx.category)
+                Row(
+                    Modifier.fillMaxWidth().pressable { chosen = c.id; error = null }.padding(horizontal = Synchela.space.s4, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(c.name, color = if (on) colors.accent else colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                    if (on) Glyph("check", colors.accent, size = 18.dp)
+                }
+            }
+        }
+        if (target != null) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).pressable { remember = !remember }, verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.Checkbox(remember, { remember = it }, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.ink3))
+                Text(
+                    androidx.compose.ui.text.buildAnnotatedString {
+                        append("Always categorise ")
+                        withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold)) { append(target.label) }
+                        append(" this way")
+                    },
+                    color = colors.ink2, fontSize = Synchela.fontSizes.sm,
+                )
+            }
+        }
+        FormError(error)
+        PillButton(
+            if (busy) "Saving…" else "Save category",
+            {
+                val id = chosen ?: return@PillButton
+                val name = options.firstOrNull { it.id == id }?.name
+                busy = true
+                scope.launch {
+                    when (val r = edits.setCategory(tx.id, id)) {
+                        is ke.co.scxlabs.synchela.data.repository.Saved.Failed -> { error = r.message; busy = false; return@launch }
+                        ke.co.scxlabs.synchela.data.repository.Saved.Queued -> { toast("Saved on this phone. It will send when you're back online."); onClose(); return@launch }
+                        ke.co.scxlabs.synchela.data.repository.Saved.Sent -> Unit
+                    }
+                    var moved = 0
+                    if (remember && target != null && name != "Uncategorised") {
+                        edits.addRule(target.matchType, target.matchValue, id).onSuccess { moved = it }
+                    }
+                    toast(if (moved > 0) "Category saved & updated $moved past ${if (moved == 1) "entry" else "entries"}." else "Category updated.")
+                    onClose()
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = !busy && chosen != null,
+        )
     }
 }
 

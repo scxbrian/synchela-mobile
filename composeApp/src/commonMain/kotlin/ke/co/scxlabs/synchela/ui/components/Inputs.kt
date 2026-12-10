@@ -52,6 +52,8 @@ fun TextInput(
     clearable: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Done,
+    /** Shows dots instead of the characters. */
+    password: Boolean = false,
 ) {
     val colors = Synchela.colors
     val source = remember { MutableInteractionSource() }
@@ -62,8 +64,9 @@ fun TextInput(
         onValueChange = onValueChange,
         singleLine = true,
         interactionSource = source,
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         cursorBrush = SolidColor(colors.accent),
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType, imeAction = imeAction, autoCorrectEnabled = !password),
         textStyle = TextStyle(color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.SemiBold, fontFamily = manrope()),
         modifier = modifier
             .fillMaxWidth()

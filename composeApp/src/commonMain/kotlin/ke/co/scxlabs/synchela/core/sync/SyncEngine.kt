@@ -56,8 +56,7 @@ class SyncEngine(
      * `transaction.create` as `external_ref`, which the server keeps unique per user, so a
      * replay after a lost answer is rejected as a duplicate instead of posting twice.
      */
-    fun enqueue(op: Op, payload: JsonObject): String {
-        val key = newIdempotencyKey()
+    fun enqueue(op: Op, payload: JsonObject, key: String = newIdempotencyKey()): String {
         val body = if (op == Op.CREATE_TRANSACTION) {
             buildJsonObject {
                 payload.forEach { (name, value) -> put(name, value) }
@@ -144,6 +143,6 @@ class SyncEngine(
         data class Undelivered(val reason: String) : Outcome
     }
 
-    private fun newIdempotencyKey(): String =
+    fun newIdempotencyKey(): String =
         "mob-${Nairobi.nowEpochMillis()}-${Random.nextInt(0x10000, 0xFFFFF).toString(16)}"
 }

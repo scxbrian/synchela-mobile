@@ -1,5 +1,6 @@
 package ke.co.scxlabs.synchela.ui.screens.budgets
 
+import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +44,7 @@ import ke.co.scxlabs.synchela.ui.components.Eyebrow
 import ke.co.scxlabs.synchela.ui.components.Field
 import ke.co.scxlabs.synchela.ui.components.FormError
 import ke.co.scxlabs.synchela.ui.components.Glyph
+import ke.co.scxlabs.synchela.ui.components.GranularityPill
 import ke.co.scxlabs.synchela.ui.components.LocalToast
 import ke.co.scxlabs.synchela.ui.components.Meter
 import ke.co.scxlabs.synchela.ui.components.MonthStepper
@@ -81,6 +83,7 @@ fun BudgetsScreen(
     onSeePlans: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
+    RefreshOnPull(state.refreshing, viewModel::refresh)
     val colors = Synchela.colors
     val toast = LocalToast.current
     val data = state.data
@@ -97,6 +100,7 @@ fun BudgetsScreen(
         contentPadding = screenPadding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
     ) {
+        item { GranularityPill(periods) }
         item {
             Row(Modifier.fillMaxWidth().padding(start = Synchela.space.s1), verticalAlignment = Alignment.CenterVertically) {
                 val meta = periodMeta(data?.granularity ?: "month")
@@ -352,7 +356,7 @@ private fun PayrollSection(
             )
             Text(
                 if (unallocated >= 0) "${Money.format(unallocated, cents = false)} unallocated" else "${Money.format(-unallocated, cents = false)} over net pay",
-                color = if (unallocated < 0) colors.negInk else colors.posInk, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.Bold,
+                color = if (unallocated < 0) colors.negInk else colors.ink3, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.SemiBold,
             )
         }
         Spacer(Modifier.height(Synchela.space.s2))

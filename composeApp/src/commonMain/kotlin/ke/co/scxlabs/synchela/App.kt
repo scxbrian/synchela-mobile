@@ -49,8 +49,8 @@ import ke.co.scxlabs.synchela.domain.period.PeriodStore
 import ke.co.scxlabs.synchela.ui.components.FloatingNav
 import ke.co.scxlabs.synchela.ui.components.LocalToast
 import ke.co.scxlabs.synchela.ui.components.PeriodRow
+import ke.co.scxlabs.synchela.ui.components.PullToRefresh
 import ke.co.scxlabs.synchela.ui.components.StubScreen
-import ke.co.scxlabs.synchela.ui.components.SyncStatus
 import ke.co.scxlabs.synchela.ui.components.TopBar
 import ke.co.scxlabs.synchela.ui.components.accentGlow
 import ke.co.scxlabs.synchela.ui.components.screenPadding
@@ -65,6 +65,10 @@ import ke.co.scxlabs.synchela.ui.screens.budgets.BudgetsViewModel
 import ke.co.scxlabs.synchela.ui.screens.categories.CategoriesScreen
 import ke.co.scxlabs.synchela.ui.screens.categories.CategoriesViewModel
 import ke.co.scxlabs.synchela.ui.screens.categories.CategoryDetailScreen
+import ke.co.scxlabs.synchela.ui.screens.account.AccountScreen
+import ke.co.scxlabs.synchela.ui.screens.account.AccountViewModel
+import ke.co.scxlabs.synchela.ui.screens.settings.SettingsScreen
+import ke.co.scxlabs.synchela.ui.screens.settings.SettingsViewModel
 import ke.co.scxlabs.synchela.ui.screens.categories.CategoryDetailViewModel
 import ke.co.scxlabs.synchela.ui.screens.insights.InsightsScreen
 import ke.co.scxlabs.synchela.ui.screens.insights.InsightsViewModel
@@ -111,13 +115,34 @@ fun App() {
         }
 
         val current = session
+        // Signing out (here, from the lock, or a lost session) takes the PIN with it.
+        val appLock = koinInject<ke.co.scxlabs.synchela.core.security.AppLock>()
+        var hadSession by remember { mutableStateOf(false) }
+        LaunchedEffect(current == null) {
+            // Only a session that ends, not the moment before the saved one is restored.
+            if (current != null) hadSession = true else if (hadSession) { appLock.forget(); hadSession = false }
+        }
         if (current == null) {
             val loginViewModel = koinViewModel<LoginViewModel>()
             LoginScreen(viewModel = loginViewModel, onSignedIn = { navigator.replaceAll(Route.Overview) })
             return@SynchelaTheme
         }
 
-        Shell(navigator, displayName = current.displayName?.takeIf { it.isNotBlank() } ?: current.email.substringBefore('@'))
+        val name = current.displayName?.takeIf { it.isNotBlank() } ?: current.email.substringBefore('@')
+        val lock = koinInject<ke.co.scxlabs.synchela.core.security.AppLock>()
+        val locked by lock.locked.collectAsState()
+        val lockScope = rememberCoroutineScope()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            Shell(navigator, displayName = name, avatarUrl = current.avatarUrl)
+            if (locked) {
+                ke.co.scxlabs.synchela.ui.screens.lock.LockScreen(
+                    lock = lock,
+                    name = name,
+                    avatarUrl = current.avatarUrl,
+                    onSignOut = { lockScope.launch { auth.signOut() } },
+                )
+            }
+        }
     }
 }
 
@@ -132,7 +157,7 @@ private fun greeting(): String {
 }
 
 @Composable
-private fun Shell(navigator: Navigator, displayName: String) {
+private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? = null) {
     val colors = Synchela.colors
     val route = navigator.current
     val periods = koinInject<PeriodStore>()
@@ -143,18 +168,19 @@ private fun Shell(navigator: Navigator, displayName: String) {
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    // The web's nav slides away while scrolling down and returns on the way back up.
-    var navVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(route) { navVisible = true }
-    val scrollWatcher = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -6f) navVisible = false
-                if (available.y > 6f) navVisible = true
-                return Offset.Zero
-            }
+    // The nav and header stay put; only the page scrolls.
+    val monitor = koinInject<ke.co.scxlabs.synchela.core.network.ConnectionMonitor>()
+    val connection by monitor.state.collectAsState()
+    // The web checks on load and when the browser says the network changed; the app asks every
+    // 30 s while it is open, and on every tap of the dot or pull-to-refresh.
+    LaunchedEffect(Unit) {
+        while (true) {
+            monitor.check()
+            kotlinx.coroutines.delay(30_000)
         }
     }
+    val refreshHost = remember { ke.co.scxlabs.synchela.ui.components.RefreshHost() }
+    var entryKind by remember { mutableStateOf<String?>(null) }
 
     val toast: (String) -> Unit = { message ->
         scope.launch {
@@ -164,7 +190,7 @@ private fun Shell(navigator: Navigator, displayName: String) {
     }
     val seePlans = { uriHandler.openUri(links.plans) }
 
-    CompositionLocalProvider(LocalToast provides toast) {
+    CompositionLocalProvider(LocalToast provides toast, ke.co.scxlabs.synchela.ui.components.LocalRefreshHost provides refreshHost, ke.co.scxlabs.synchela.ui.components.LocalOpenEntry provides { kind: String -> entryKind = kind }) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -174,17 +200,20 @@ private fun Shell(navigator: Navigator, displayName: String) {
         ) {
             Column(Modifier.fillMaxSize()) {
                 // The web's header scrolls away with the page; here it slides away with the nav.
-                AnimatedVisibility(visible = !route.bare && navVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                if (!route.bare) {
                     TopBar(
                         title = route.title,
                         displayName = displayName,
                         home = route == Route.Overview,
-                        status = if (pending > 0) SyncStatus.PENDING else SyncStatus.SYNCED,
+                        connection = connection,
+                        pending = pending,
+                        onCheckConnection = { scope.launch { monitor.check() } },
                         greeting = greeting(),
                         onAvatar = { navigator.go(Route.Account) },
                         onSettings = { if (route == Route.Settings) navigator.back() else navigator.go(Route.Settings) },
                         onLogo = { navigator.selectTab(Route.Overview) },
                         settingsActive = route == Route.Settings,
+                        avatarUrl = avatarUrl,
                     )
                 }
                 // Until each screen places its own period controls as the web does, the
@@ -192,7 +221,7 @@ private fun Shell(navigator: Navigator, displayName: String) {
                 if (route == Route.Insights) {
                     PeriodRow(periods, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
-                Box(Modifier.fillMaxSize().nestedScroll(scrollWatcher)) {
+                PullToRefresh(refreshHost, onAlso = { scope.launch { monitor.check() } }) {
                     Screen(route, navigator, periods, seePlans)
                 }
             }
@@ -209,11 +238,22 @@ private fun Shell(navigator: Navigator, displayName: String) {
                     FloatingNav(
                         tabs = BOTTOM_TABS,
                         current = route,
-                        visible = navVisible,
+                        visible = true,
                         onSelect = { navigator.selectTab(it) },
                     )
                 }
             }
+        }
+        entryKind?.let { kind ->
+            ke.co.scxlabs.synchela.ui.screens.entry.EntrySheet(
+                viewModel = koinViewModel<ke.co.scxlabs.synchela.ui.screens.entry.EntryViewModel>(),
+                kind = kind,
+                onImport = { navigator.go(Route.ImportStatement) },
+                onClose = { saved ->
+                    entryKind = null
+                    if (saved) refreshHost.action?.invoke()
+                },
+            )
         }
     }
 }
@@ -282,8 +322,16 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
         )
         Route.ImportStatement -> StubScreen("Import", "Upload a PDF statement and poll the job.")
         Route.Scan -> StubScreen("Scan", "Receipt and QR scanning arrive in a later update.")
-        Route.Settings -> StubScreen("Settings", "Appearance, import and policies arrive in the next update.")
-        Route.Account -> StubScreen("Account", "Profile, plan and security arrive in the next update.")
+        Route.Settings -> SettingsScreen(
+            viewModel = koinViewModel<SettingsViewModel>(),
+            onBack = { navigator.back() },
+            onImport = { navigator.go(Route.ImportStatement) },
+            onOpenTransaction = { navigator.go(Route.Transaction(it)) },
+        )
+        Route.Account -> AccountScreen(
+            viewModel = koinViewModel<AccountViewModel>(),
+            onSeePlans = seePlans,
+        )
         Route.Login, Route.Onboarding -> Unit
     }
 }
