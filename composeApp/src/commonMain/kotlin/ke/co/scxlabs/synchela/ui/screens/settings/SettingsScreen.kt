@@ -69,6 +69,8 @@ fun SettingsScreen(
     onImport: () -> Unit,
     onOpenTransaction: (String) -> Unit,
 ) {
+    var exporting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (exporting) ExportSheet { exporting = false }
     val state by viewModel.state.collectAsState()
     RefreshOnPull(false, viewModel::refresh)
     val mode by viewModel.themeMode.collectAsState()
@@ -133,9 +135,9 @@ fun SettingsScreen(
                     onClick = { toast("SMS capture setup arrives with automatic SMS reading.") },
                 )
                 HubRow(
-                    "Export ledger backup", "Download your accounts and transactions (JSON)",
+                    "Export ledger backup", "Save your accounts and transactions (CSV or JSON)",
                     leading = { ToneTile("list", Tone.CYAN) },
-                    onClick = { toast("Saving a backup on the phone arrives in a later update. Use Export on the web for now.") },
+                    onClick = { exporting = true },
                 )
                 HubRow("Privacy Policy", "Zero-retention SMS guarantee & Kenya DPA rights", leading = { ToneTile("user", Tone.GREEN) }, onClick = { viewModel.openLegal(LegalDocs.privacy) })
                 HubRow("Terms of Service", "Usage terms, disclaimers, and governing law", leading = { ToneTile("list", Tone.OLIVE) }, onClick = { viewModel.openLegal(LegalDocs.terms) })

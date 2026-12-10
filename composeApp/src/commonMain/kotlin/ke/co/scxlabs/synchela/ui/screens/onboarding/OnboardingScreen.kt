@@ -82,6 +82,9 @@ fun OnboardingScreen(
             .imePadding(),
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = Synchela.space.s5)) {
+            ke.co.scxlabs.synchela.ui.platform.BackHandler(enabled = state.index > 0 || onExit != null) {
+                if (!viewModel.back()) onExit?.invoke()
+            }
             TopRow(
                 showBack = state.index > 0 || onExit != null,
                 showSkip = state.step.skippable(state),

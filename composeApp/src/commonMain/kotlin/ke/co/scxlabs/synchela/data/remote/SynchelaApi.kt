@@ -173,6 +173,15 @@ class SynchelaApi(private val client: ApiClient) {
 
     suspend fun accounts(): AccountsDto = client.get("/accounts", AccountsDto.serializer())
 
+    // ---- backup: the server's own JSON, untouched, so nothing is lost in translation ----
+    suspend fun accountsRaw(): JsonObject = client.get("/accounts", JsonObject.serializer())
+
+    suspend fun transactionsRaw(offset: Int): JsonObject = client.get(
+        "/transactions",
+        JsonObject.serializer(),
+        mapOf("granularity" to "all", "all_time" to "true", "limit" to "200", "offset" to offset.toString()),
+    )
+
     suspend fun budgets(granularity: String, anchorDate: String): BudgetsDto =
         client.get(
             "/budgets",

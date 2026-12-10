@@ -23,3 +23,7 @@ DerivedData/
 # OS
 .DS_Store
 Thumbs.db
+
+# Signing keys: never commit these.
+*.jks
+*.keystore

@@ -71,6 +71,8 @@ class Navigator(start: Route = Route.Overview) {
         stack = listOf(route)
     }
 
+    val canGoBack: Boolean get() = stack.size > 1
+
     /** False when there is nothing to go back to, so the platform can handle it. */
     fun back(): Boolean {
         if (stack.size <= 1) return false

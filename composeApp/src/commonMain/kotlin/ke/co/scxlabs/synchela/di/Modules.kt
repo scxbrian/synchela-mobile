@@ -57,6 +57,7 @@ fun appModule(apiBase: String): Module = module {
     single { AppLinks() }
     single { PeriodStore() }
     single { SynchelaApi(get()) }
+    single { ke.co.scxlabs.synchela.data.repository.ExportRepository(get(), get()) }
     single { createDatabase(get()) }
 
     single { OverviewRepository(db = get(), api = get(), cache = get()) }

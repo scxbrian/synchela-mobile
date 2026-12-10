@@ -185,6 +185,11 @@ private fun greeting(): String {
 private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? = null) {
     val colors = Synchela.colors
     val route = navigator.current
+    // Back walks the page history; on another tab with no history it returns Home, and only
+    // from Home does it leave the app (Android's usual pattern).
+    ke.co.scxlabs.synchela.ui.platform.BackHandler(enabled = navigator.canGoBack || route != Route.Overview) {
+        if (!navigator.back()) navigator.selectTab(Route.Overview)
+    }
     val periods = koinInject<PeriodStore>()
     val links = koinInject<AppLinks>()
     val sync = koinInject<SyncEngine>()

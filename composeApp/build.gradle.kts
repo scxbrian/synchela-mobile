@@ -97,6 +97,14 @@ compose.resources {
     packageOfResClass = "ke.co.scxlabs.synchela.resources"
 }
 
+// Settings for a build, from local.properties on a developer's machine or environment
+// variables on CI (GitHub Actions secrets). Never committed.
+val buildProps = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+fun setting(property: String, env: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: buildProps.getProperty(property)?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "ke.co.scxlabs.synchela"
     compileSdk = libs.versions.androidCompileSdk.get().toInt()
@@ -108,18 +116,31 @@ android {
         applicationId = "ke.co.scxlabs.synchela"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI sets these from the git tag (v0.2.0) and the run number, so every APK can
+        // install over the last one.
+        versionCode = setting("synchela.versionCode", "SYNCHELA_VERSION_CODE")?.toInt() ?: 1
+        versionName = setting("synchela.versionName", "SYNCHELA_VERSION_NAME") ?: "0.1.0"
         // Google's OAuth *web* client id (public, not a secret): native Google sign-in asks for
         // ID tokens addressed to it, which the API checks. Set synchela.googleWebClientId in
         // local.properties; empty hides the Google button.
-        val idProps = Properties().apply {
-            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-        }
-        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${idProps.getProperty("synchela.googleWebClientId") ?: ""}\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"${setting("synchela.googleWebClientId", "SYNCHELA_GOOGLE_WEB_CLIENT_ID") ?: ""}\"")
     }
 
     buildFeatures { compose = true }
+
+    // The release key. Lose it and no later APK can install over this one, so keep a copy.
+    val storePath = setting("synchela.keystore", "SYNCHELA_KEYSTORE")
+    signingConfigs {
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = setting("synchela.keystorePassword", "SYNCHELA_KEYSTORE_PASSWORD")
+                keyAlias = setting("synchela.keyAlias", "SYNCHELA_KEY_ALIAS") ?: "synchela"
+                keyPassword = setting("synchela.keyPassword", "SYNCHELA_KEY_PASSWORD")
+                    ?: setting("synchela.keystorePassword", "SYNCHELA_KEYSTORE_PASSWORD")
+            }
+        }
+    }
 
     buildTypes {
         debug {
@@ -134,8 +155,12 @@ android {
             isMinifyEnabled = false
         }
         release {
-            buildConfigField("String", "API_BASE", "\"https://CHANGE-ME.ts.net\"")
+            val releaseApi = setting("synchela.releaseApiBase", "SYNCHELA_API_BASE")
+                ?: setting("synchela.apiBase", "SYNCHELA_API_BASE_FALLBACK")
+                ?: "https://CHANGE-ME.ts.net"
+            buildConfigField("String", "API_BASE", "\"$releaseApi\"")
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     buildFeatures { buildConfig = true }
