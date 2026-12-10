@@ -74,9 +74,14 @@ fun LoginScreen(
     var formOpen by rememberSaveable { mutableStateOf(false) }
     var introOpen by rememberSaveable { mutableStateOf(false) }
 
+    var forgotOpen by rememberSaveable { mutableStateOf(false) }
+    if (forgotOpen) {
+        ForgotPasswordPage(initialEmail = state.email, onSignedIn = onSignedIn, onBack = { forgotOpen = false })
+        return
+    }
     ke.co.scxlabs.synchela.ui.platform.BackHandler(enabled = formOpen) { formOpen = false }
     if (formOpen) {
-        AuthPage(viewModel, state, onSignedIn, onBack = { formOpen = false })
+        AuthPage(viewModel, state, onSignedIn, onBack = { formOpen = false }, onForgot = { forgotOpen = true })
         return
     }
 

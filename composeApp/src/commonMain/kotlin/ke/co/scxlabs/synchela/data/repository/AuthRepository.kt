@@ -116,6 +116,14 @@ class AuthRepository(
         signOutLocally()
     }
 
+    suspend fun forgotPassword(email: String): Result<Unit> = runCatching { api.forgotPassword(email.trim()) }
+
+    /** Sets the new password with the emailed code, then signs in with it on this phone. */
+    suspend fun resetPassword(email: String, code: String, newPassword: String): Result<Session> = runCatching {
+        api.resetPassword(email.trim(), code, newPassword)
+        signIn(email, newPassword).getOrThrow()
+    }
+
     /** Sends a new verification code to the signed-in email. */
     suspend fun sendEmailCode(): Result<Unit> = runCatching { api.sendEmailCode() }
 

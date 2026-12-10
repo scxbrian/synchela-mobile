@@ -75,6 +75,7 @@ fun appModule(apiBase: String): Module = module {
     single { InsightsRepository(cache = get(), api = get()) }
     single { CategoriesRepository(cache = get(), api = get()) }
     single { SyncEngine(db = get(), api = get()) }
+    single { ke.co.scxlabs.synchela.core.sms.SmsCapture(inbox = get(), sync = get(), db = get()) }
     single { AuthRepository(api = get(), tokens = get(), db = get(), device = get()) }
 
     viewModelOf(::LoginViewModel)

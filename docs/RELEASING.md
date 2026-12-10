@@ -71,6 +71,9 @@ then `./gradlew :composeApp:assembleRelease`. The APK lands in
 2. Android asks to allow installs from the browser: allow it once.
 3. "Play Protect" may warn because the app isn't from the Play Store: choose "Install anyway".
 4. New versions install over the old one; nothing is lost.
+5. SMS capture (Settings → SMS capture): if Android blocks the SMS permission as a
+   "Restricted setting", open Settings → Apps → SyncHela, tap ⋮ → "Allow restricted settings",
+   then turn it on again.
 
 If the repository is private, testers need to be added as collaborators to see releases. For
 outside testers, keep the code private and publish releases from a separate public repo, or use

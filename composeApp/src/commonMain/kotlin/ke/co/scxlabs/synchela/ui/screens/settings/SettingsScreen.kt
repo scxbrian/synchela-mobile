@@ -71,6 +71,8 @@ fun SettingsScreen(
 ) {
     var exporting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (exporting) ExportSheet { exporting = false }
+    var smsOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (smsOpen) SmsSheet { smsOpen = false }
     val state by viewModel.state.collectAsState()
     RefreshOnPull(false, viewModel::refresh)
     val mode by viewModel.themeMode.collectAsState()
@@ -130,9 +132,9 @@ fun SettingsScreen(
                 )
                 HubRow("Import data", "Upload M-Pesa/bank PDF statements or scan receipts", leading = { ToneTile("plus", Tone.AMBER) }, onClick = onImport)
                 HubRow(
-                    "SMS token & forwarder", "Configure automated SMS alert ingestion",
-                    leading = { ToneTile("settings", Tone.TEAL) },
-                    onClick = { toast("SMS capture setup arrives with automatic SMS reading.") },
+                    "SMS capture", "Add M-Pesa and bank messages automatically",
+                    leading = { ToneTile("message", Tone.TEAL) },
+                    onClick = { smsOpen = true },
                 )
                 HubRow(
                     "Export ledger backup", "Save your accounts and transactions (CSV or JSON)",

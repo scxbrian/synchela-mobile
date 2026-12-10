@@ -8,14 +8,13 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!--
-      SMS capture (phase 8). Left commented on purpose: Google Play restricts READ_SMS and
-      RECEIVE_SMS to apps whose core function is SMS, and declaring them without an approved
-      exception gets a release rejected. Enable them for a sideloaded build, or apply for the
-      permissions-declaration exception before shipping on Play.
-
-      <uses-permission android:name="android.permission.RECEIVE_SMS" />
-      <uses-permission android:name="android.permission.READ_SMS" />
+      SMS capture, for the APK published on GitHub. Google Play restricts these two to apps
+      whose core function is SMS: before a Play release, apply for the permissions-declaration
+      exception or move these lines into a "sideload" product flavour.
     -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
         android:name=".SynchelaApplication"
@@ -32,6 +31,16 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="ocr,barcode" />
+
+        <!-- New M-Pesa and bank SMS, even while the app is closed. Only the system may send this. -->
+        <receiver
+            android:name=".core.sms.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
 
         <activity
             android:name=".MainActivity"

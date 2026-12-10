@@ -84,6 +84,23 @@ class SynchelaApi(private val client: ApiClient) {
 
     suspend fun patchMe(body: JsonObject): MeDto = client.patch("/auth/me", MeDto.serializer(), body)
 
+    /** Forgot password: the server answers the same whether or not the email has an account. */
+    suspend fun forgotPassword(email: String) {
+        client.post("/auth/password/forgot", JsonObject.serializer(), buildJsonObject { put("email", email) })
+    }
+
+    suspend fun resetPassword(email: String, code: String, newPassword: String) {
+        client.post(
+            "/auth/password/reset",
+            JsonObject.serializer(),
+            buildJsonObject {
+                put("email", email)
+                put("code", code)
+                put("new_password", newPassword)
+            },
+        )
+    }
+
     /** Emails a fresh 6-digit code; refused (400) if one went out less than a minute ago. */
     suspend fun sendEmailCode() {
         client.post("/auth/email/send-code", JsonObject.serializer(), buildJsonObject { })

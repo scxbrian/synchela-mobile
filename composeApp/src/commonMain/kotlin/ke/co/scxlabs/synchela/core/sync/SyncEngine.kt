@@ -129,6 +129,7 @@ class SyncEngine(
                 // Already posted: a replay after the first answer was lost.
                 error is ApiError.Http && error.status == 409 -> Outcome.Applied
                 error.isOffline -> Outcome.Undelivered(error.message ?: "Not sent yet.")
+                error is ApiError.Http && error.status == 429 -> Outcome.Undelivered("Sending too fast; trying again shortly.")
                 error is ApiError.Http && error.status in 500..599 ->
                     Outcome.Undelivered(error.message ?: "The server is having trouble.")
                 else -> Outcome.Rejected(error.message ?: "The server refused this change.")

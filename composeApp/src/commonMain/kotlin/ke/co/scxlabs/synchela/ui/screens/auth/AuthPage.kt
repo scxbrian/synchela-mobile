@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -65,7 +66,7 @@ import ke.co.scxlabs.synchela.ui.theme.Synchela
  * then Google (and Apple on iPhone).
  */
 @Composable
-fun AuthPage(viewModel: LoginViewModel, state: LoginViewModel.State, onSignedIn: () -> Unit, onBack: () -> Unit) {
+fun AuthPage(viewModel: LoginViewModel, state: LoginViewModel.State, onSignedIn: () -> Unit, onBack: () -> Unit, onForgot: () -> Unit = {}) {
     val colors = Synchela.colors
     val signUp = state.mode == Mode.SIGN_UP
     var legal by rememberSaveable { mutableStateOf<String?>(null) }
@@ -118,6 +119,13 @@ fun AuthPage(viewModel: LoginViewModel, state: LoginViewModel.State, onSignedIn:
             Labelled("Password") {
                 SecretInput(state.password, viewModel::password, if (signUp) "At least ${PasswordRules.MIN} characters" else "Your password", if (signUp) ImeAction.Next else ImeAction.Done)
                 if (signUp) PasswordHelp(state)
+                if (!signUp) {
+                    Text(
+                        "Forgot password?",
+                        color = colors.accent, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.End).clip(CircleShape).pressable(onClick = onForgot).padding(horizontal = 6.dp, vertical = 6.dp),
+                    )
+                }
             }
             if (signUp) {
                 Labelled("Confirm password") {
@@ -181,7 +189,7 @@ fun AuthPage(viewModel: LoginViewModel, state: LoginViewModel.State, onSignedIn:
 }
 
 @Composable
-private fun Labelled(label: String, content: @Composable () -> Unit) {
+internal fun Labelled(label: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = Synchela.colors.ink2, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold)
         content()
@@ -190,7 +198,7 @@ private fun Labelled(label: String, content: @Composable () -> Unit) {
 
 /** A password field with the eye that shows what you typed. */
 @Composable
-private fun SecretInput(value: String, onChange: (String) -> Unit, placeholder: String, ime: ImeAction) {
+internal fun SecretInput(value: String, onChange: (String) -> Unit, placeholder: String, ime: ImeAction) {
     val colors = Synchela.colors
     var shown by rememberSaveable { mutableStateOf(false) }
     TextInput(
@@ -206,16 +214,19 @@ private fun SecretInput(value: String, onChange: (String) -> Unit, placeholder: 
 
 /** The strength bar and the rules, ticking off as you type. */
 @Composable
-private fun PasswordHelp(state: LoginViewModel.State) {
+private fun PasswordHelp(state: LoginViewModel.State) = PasswordHelp(state.password, state.email, state.displayName)
+
+@Composable
+internal fun PasswordHelp(password: String, email: String, name: String) {
     val colors = Synchela.colors
-    val strength = PasswordRules.strength(state.password, state.email, state.displayName)
+    val strength = PasswordRules.strength(password, email, name)
     val label = listOf("", "Weak", "Fair", "Good", "Strong")[strength]
     val tone = when (strength) {
         0, 1 -> colors.neg
         2 -> colors.warn
         else -> colors.accent
     }
-    AnimatedVisibility(state.password.isNotEmpty()) {
+    AnimatedVisibility(password.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(4) { i ->
@@ -224,13 +235,13 @@ private fun PasswordHelp(state: LoginViewModel.State) {
                 }
                 Text(label, color = tone, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 6.dp))
             }
-            PasswordRules.checks(state.password, state.email, state.displayName).forEach { Rule(it.label, it.ok) }
+            PasswordRules.checks(password, email, name).forEach { Rule(it.label, it.ok) }
         }
     }
 }
 
 @Composable
-private fun Rule(text: String, ok: Boolean) {
+internal fun Rule(text: String, ok: Boolean) {
     val colors = Synchela.colors
     val pop by animateFloatAsState(if (ok) 1f else 0f)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

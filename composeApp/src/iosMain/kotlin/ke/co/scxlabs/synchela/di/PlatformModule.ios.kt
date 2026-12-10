@@ -15,6 +15,7 @@ actual val platformModule: Module = module {
     single<DeviceInfo> { IosDeviceInfo() }
     single<ke.co.scxlabs.synchela.core.security.Biometrics> { ke.co.scxlabs.synchela.security.IosBiometrics() }
     single<ke.co.scxlabs.synchela.core.security.PinVault> { ke.co.scxlabs.synchela.security.IosPinVault() }
+    single<ke.co.scxlabs.synchela.core.sms.SmsInbox> { ke.co.scxlabs.synchela.core.sms.IosSmsInbox() }
     single<ke.co.scxlabs.synchela.core.scan.ReceiptReader> { ke.co.scxlabs.synchela.core.scan.IosReceiptReader() }
     single<ke.co.scxlabs.synchela.core.security.SocialSignIn> { ke.co.scxlabs.synchela.security.IosSocialSignIn() }
 }

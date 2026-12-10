@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -425,12 +426,29 @@ private fun HistoryStep(s: OnboardingState, job: ImportJobDto?, vm: OnboardingVi
         }
     }
     Panel {
-        OptionHead("message", "Capture M-Pesa and bank SMS", "SyncHela will read new money messages on this phone and keep only the transaction. We'll ask for permission when it arrives.")
-        Text(
-            "Coming in the next update",
-            color = colors.accent, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.clip(CircleShape).background(colors.accentWash).padding(horizontal = 10.dp, vertical = 5.dp),
-        )
+        OptionHead("message", "Capture M-Pesa and bank SMS", "SyncHela will read new money messages on this phone and keep only the transaction. Messages from people and one-time codes never leave the phone.")
+        val capture = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.sms.SmsCapture>()
+        if (!capture.supported) {
+            Text("Not available on iPhone yet.", color = colors.ink3, fontSize = Synchela.fontSizes.xs)
+        } else {
+            var smsOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(capture.enabled) }
+            val (_, askSms) = ke.co.scxlabs.synchela.core.sms.rememberSmsPermission { granted ->
+                if (granted) { capture.enabled = true; smsOn = true }
+            }
+            if (smsOn) {
+                Text(
+                    "SMS capture is on",
+                    color = colors.accent, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.clip(CircleShape).background(colors.accentWash).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            } else {
+                PillButton(
+                    "Turn on SMS capture",
+                    { if (capture.hasPermission()) { capture.enabled = true; smsOn = true } else askSms() },
+                    Modifier.fillMaxWidth(), style = ButtonStyle.SOFT,
+                )
+            }
+        }
     }
 }
 
