@@ -35,7 +35,6 @@ sealed interface Route {
     }
     data class Category(val id: String, val name: String) : Route {
         override val title = "Category"
-        override val bare = true
     }
 }
 

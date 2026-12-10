@@ -61,6 +61,14 @@ class BudgetsRepository(
     suspend fun removeLimit(categoryId: String): Result<Unit> =
         runCatching { api.removeBudget(categoryId) }
 
-    suspend fun setSalary(grossMinor: Long): Result<PayrollDto> =
-        runCatching { api.setPayroll(grossMinor) }
+    suspend fun setSalary(input: ke.co.scxlabs.synchela.data.remote.PayrollInput): Result<PayrollDto> =
+        runCatching { api.setPayroll(input) }
+
+    suspend fun clearSalary(): Result<Unit> = runCatching { api.clearPayroll() }
+
+    /** A new expense category, with its monthly limit when one is given (the web's "+ Add"). */
+    suspend fun createCategory(name: String, limitMinor: Long?): Result<Unit> = runCatching {
+        val id = api.createCategory(name, "expense")
+        if (id != null && limitMinor != null && limitMinor > 0) api.setBudget(id, limitMinor)
+    }
 }

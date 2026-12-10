@@ -210,6 +210,7 @@ fun PillButton(
     style: ButtonStyle = ButtonStyle.PRIMARY,
     enabled: Boolean = true,
     height: Dp = 44.dp,
+    fontSize: androidx.compose.ui.unit.TextUnit = Synchela.fontSizes.base,
 ) {
     val colors = Synchela.colors
     val (fill, ink) = when (style) {
@@ -226,7 +227,7 @@ fun PillButton(
             .padding(horizontal = Synchela.space.s5),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, color = ink, fontSize = fontSize, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 

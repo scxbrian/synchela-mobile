@@ -189,7 +189,7 @@ private fun Shell(navigator: Navigator, displayName: String) {
                 }
                 // Until each screen places its own period controls as the web does, the
                 // remaining period screens get "Month ▾  ‹ December ›" under the header.
-                if (route == Route.Insights || route == Route.Budgets) {
+                if (route == Route.Insights) {
                     PeriodRow(periods, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
                 Box(Modifier.fillMaxSize().nestedScroll(scrollWatcher)) {
@@ -254,16 +254,25 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
         )
         Route.Budgets -> BudgetsScreen(
             viewModel = koinViewModel<BudgetsViewModel>(),
+            periods = periods,
             onSeePlans = seePlans,
         )
         Route.Categories -> CategoriesScreen(
             viewModel = koinViewModel<CategoriesViewModel>(),
             onOpenCategory = { id, name -> navigator.go(Route.Category(id, name)) },
         )
-        is Route.Transaction -> TransactionDetailScreen(
-            transactionId = route.id,
-            onBack = { navigator.back() },
-        )
+        is Route.Transaction -> {
+            // The same Ledger view model the tab uses, so "›" on the name opens a search there.
+            val ledger = koinViewModel<LedgerViewModel>()
+            TransactionDetailScreen(
+                transactionId = route.id,
+                onBack = { navigator.back() },
+                onSearchLedger = { q ->
+                    ledger.onQueryChange(q)
+                    navigator.go(Route.Ledger)
+                },
+            )
+        }
         is Route.Category -> CategoryDetailScreen(
             categoryId = route.id,
             fallbackName = route.name,

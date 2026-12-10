@@ -203,11 +203,10 @@ private fun Spotlight(label: String, s: SearchSummaryDto) {
         Modifier.fillMaxWidth().surface(shape, depth = null).border(1.dp, colors.line, shape).padding(Synchela.space.s5),
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
     ) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
-            Column(Modifier.weight(1f)) {
-                Eyebrow("All-time spotlight")
-                Text(label, color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+        // The web puts the span at the right; a phone is too narrow for that and the name.
+        Column {
+            Eyebrow("All-time spotlight")
+            Text(label, color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Eyebrow("$span · $count ${if (count == 1) "entry" else "entries"}")
         }
         Row {

@@ -30,6 +30,12 @@ data class BudgetsUiState(
     /** True when the last refusal was a plan limit, so the sheet offers "See plans". */
     val sheetNeedsPro: Boolean = false,
     val salaryError: String? = null,
+    /** The salary sheet is open. */
+    val editingSalary: Boolean = false,
+    /** The new-expense-category sheet is open. */
+    val addingCategory: Boolean = false,
+    /** A one-off line for the toast ("Saved Rent budget."). */
+    val message: String? = null,
 )
 
 class BudgetsViewModel(
@@ -71,21 +77,21 @@ class BudgetsViewModel(
     /** [limitMinor] is a monthly amount; the server scales it to weeks, days and years. */
     fun saveLimit(limitMinor: Long) {
         val item = _state.value.editing ?: return
-        runWrite { repository.setLimit(item.categoryId, limitMinor) }
+        runWrite("Saved ${item.categoryName} budget.") { repository.setLimit(item.categoryId, limitMinor) }
     }
 
     fun removeLimit() {
         val item = _state.value.editing ?: return
-        runWrite { repository.removeLimit(item.categoryId) }
+        runWrite("Removed ${item.categoryName} budget.") { repository.removeLimit(item.categoryId) }
     }
 
-    private fun runWrite(write: suspend () -> Result<Unit>) {
+    private fun runWrite(done: String, write: suspend () -> Result<Unit>) {
         _state.update { it.copy(saving = true, sheetError = null, sheetNeedsPro = false) }
         viewModelScope.launch {
             val result = write()
             val error = result.exceptionOrNull() as? ApiError
             if (result.isSuccess) {
-                _state.update { it.copy(saving = false, editing = null) }
+                _state.update { it.copy(saving = false, editing = null, message = done) }
                 refresh()
             } else {
                 _state.update {
@@ -99,16 +105,52 @@ class BudgetsViewModel(
         }
     }
 
-    fun saveSalary(grossMinor: Long) {
+    fun editSalary(open: Boolean) = _state.update { it.copy(editingSalary = open, salaryError = null) }
+
+    fun saveSalary(input: ke.co.scxlabs.synchela.data.remote.PayrollInput) =
+        salaryWrite("Payslip & deductions updated.") { repository.setSalary(input).map { } }
+
+    fun clearSalary() = salaryWrite("Salary profile cleared.") { repository.clearSalary() }
+
+    private fun salaryWrite(done: String, write: suspend () -> Result<Unit>) {
         _state.update { it.copy(saving = true, salaryError = null) }
         viewModelScope.launch {
-            val result = repository.setSalary(grossMinor)
+            val result = write()
             _state.update {
-                it.copy(saving = false, salaryError = result.exceptionOrNull()?.let { e -> describeWrite(e as? ApiError) })
+                it.copy(
+                    saving = false,
+                    editingSalary = if (result.isSuccess) false else it.editingSalary,
+                    message = if (result.isSuccess) done else it.message,
+                    salaryError = result.exceptionOrNull()?.let { e -> describeWrite(e as? ApiError) },
+                )
             }
             if (result.isSuccess) refresh()
         }
     }
+
+    fun addingCategory(open: Boolean) = _state.update { it.copy(addingCategory = open, sheetError = null) }
+
+    fun createCategory(name: String, limitMinor: Long?) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        _state.update { it.copy(saving = true, sheetError = null) }
+        viewModelScope.launch {
+            val result = repository.createCategory(clean, limitMinor)
+            val error = result.exceptionOrNull() as? ApiError
+            _state.update {
+                it.copy(
+                    saving = false,
+                    addingCategory = if (result.isSuccess) false else it.addingCategory,
+                    message = if (result.isSuccess) "Created \"$clean\"." else it.message,
+                    sheetError = if (result.isSuccess) null else describeWrite(error),
+                    sheetNeedsPro = (error as? ApiError.Http)?.status == 402,
+                )
+            }
+            if (result.isSuccess) refresh()
+        }
+    }
+
+    fun messageShown() = _state.update { it.copy(message = null) }
 
     private fun describeWrite(error: ApiError?): String = when {
         error == null -> "Something went wrong."

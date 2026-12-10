@@ -54,7 +54,7 @@ fun appModule(apiBase: String): Module = module {
 
     single { OverviewRepository(db = get(), api = get(), cache = get()) }
     single { ThemePreference(get()) }
-    single { LedgerRepository(db = get(), api = get()) }
+    single { LedgerRepository(db = get(), api = get(), cache = get()) }
     single { BudgetsRepository(db = get(), api = get()) }
     single { JsonCache(get()) }
     single { InsightsRepository(cache = get(), api = get()) }

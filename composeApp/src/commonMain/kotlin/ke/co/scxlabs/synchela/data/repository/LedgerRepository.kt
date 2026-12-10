@@ -22,7 +22,19 @@ data class SearchResult(
 class LedgerRepository(
     private val db: SynchelaDatabase,
     private val api: SynchelaApi,
+    private val cache: ke.co.scxlabs.synchela.data.local.JsonCache,
 ) {
+    /** The full entry for the detail page, as last fetched; null until the first fetch lands. */
+    fun observeDetail(id: String): Flow<ke.co.scxlabs.synchela.data.remote.TransactionDetailDto?> =
+        cache.observe("tx.detail:$id", ke.co.scxlabs.synchela.data.remote.TransactionDetailDto.serializer())
+
+    suspend fun refreshDetail(id: String): ApiError? = try {
+        cache.put("tx.detail:$id", ke.co.scxlabs.synchela.data.remote.TransactionDetailDto.serializer(), api.transaction(id))
+        null
+    } catch (error: ApiError) {
+        error
+    }
+
     fun periodKey(granularity: String, anchorDate: String) = Periods.key(granularity, anchorDate)
 
     fun observe(granularity: String, anchorDate: String, limit: Long = PAGE, offset: Long = 0):

@@ -34,10 +34,14 @@ class CategoriesRepository(
         error
     }
 
-    suspend fun create(name: String, kind: String): Result<Unit> = runCatching { api.createCategory(name, kind) }
+    suspend fun create(name: String, kind: String): Result<Unit> = runCatching { api.createCategory(name, kind); Unit }
 
     suspend fun rename(categoryId: String, name: String): Result<Unit> =
         runCatching { api.renameAccount(categoryId, name) }
+
+    /** Deletes it on the server, then refreshes the cached list so Categories drops it. */
+    suspend fun delete(categoryId: String): Result<Unit> =
+        runCatching { api.deleteAccount(categoryId) }.onSuccess { refreshAccounts() }
 
     /** How many past entries the server's rules moved out of Uncategorised. */
     suspend fun autoCategorisePast(): Result<Int> = runCatching { api.recategorizePast().updated }

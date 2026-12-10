@@ -166,3 +166,20 @@ fun Modifier.cardSegment(segment: Segment): Modifier {
     }
     return this.clip(shape).background(Synchela.colors.surface).padding(horizontal = Synchela.space.s4)
 }
+
+/** The web's .chip-btn used as a small action ("+ Add", "Auto-categorize past"). */
+@Composable
+fun ChipButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val colors = Synchela.colors
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(Synchela.shapes.pill))
+            .background(colors.surface2.copy(alpha = if (enabled) 1f else 0.5f))
+            .pressable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = Synchela.space.s4),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (enabled) colors.ink else colors.ink3, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}

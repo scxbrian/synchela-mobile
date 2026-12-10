@@ -62,6 +62,9 @@ class SynchelaApi(private val client: ApiClient) {
             mapOf("granularity" to granularity, "date" to anchorDate),
         )
 
+    suspend fun transaction(id: String): TransactionDetailDto =
+        client.get("/transactions/$id", TransactionEnvelopeDto.serializer(), emptyMap()).transaction
+
     suspend fun transactions(
         granularity: String,
         anchorDate: String,
@@ -108,8 +111,13 @@ class SynchelaApi(private val client: ApiClient) {
         client.get("/categories/$categoryId", CategoryDetailDto.serializer(), mapOf("limit" to limit.toString()))
 
     // ---- categories (online only, like the web) ------------------------------------------
-    suspend fun createCategory(name: String, kind: String) {
-        client.postIgnoringBody("/accounts", buildJsonObject { put("name", name); put("kind", kind) })
+    /** Returns the new category's id. */
+    suspend fun createCategory(name: String, kind: String): String? =
+        client.post("/accounts", CreatedAccountDto.serializer(), buildJsonObject { put("name", name); put("kind", kind) })
+            .let { it.account?.id ?: it.id }
+
+    suspend fun deleteAccount(accountId: String) {
+        client.delete("/accounts/$accountId")
     }
 
     suspend fun renameAccount(accountId: String, name: String) {
@@ -129,8 +137,23 @@ class SynchelaApi(private val client: ApiClient) {
         client.delete("/budgets/$categoryId")
     }
 
-    suspend fun setPayroll(grossMinor: Long): PayrollDto =
-        client.put("/budgets/payroll", PayrollDto.serializer(), buildJsonObject { put("gross_minor", grossMinor) })
+    suspend fun setPayroll(input: PayrollInput): PayrollDto =
+        client.put(
+            "/budgets/payroll",
+            PayrollDto.serializer(),
+            buildJsonObject {
+                put("gross_minor", input.grossMinor)
+                put("sacco_minor", input.saccoMinor)
+                put("loan_minor", input.loanMinor)
+                put("other_deductions_minor", input.otherMinor)
+                put("working_days_per_month", input.workingDays)
+                put("hours_per_day", input.hoursPerDay)
+            },
+        )
+
+    suspend fun clearPayroll() {
+        client.delete("/budgets/payroll")
+    }
 
     // ---- writes (replayed from the outbox) -----------------------------------------------
     suspend fun createTransaction(payload: JsonObject): CreatedTransactionDto =

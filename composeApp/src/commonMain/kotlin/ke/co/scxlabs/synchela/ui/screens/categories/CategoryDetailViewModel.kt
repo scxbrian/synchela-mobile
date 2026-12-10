@@ -21,6 +21,10 @@ data class CategoryDetailUiState(
     val renaming: Boolean = false,
     val busy: Boolean = false,
     val dialogError: String? = null,
+    /** The "Delete this category?" question is open. */
+    val confirmingDelete: Boolean = false,
+    /** Set once the server has deleted it, so the screen can leave. */
+    val deleted: Boolean = false,
 )
 
 class CategoryDetailViewModel(private val repository: CategoriesRepository) : ViewModel() {
@@ -78,6 +82,25 @@ class CategoryDetailViewModel(private val repository: CategoriesRepository) : Vi
                         else api?.message ?: "Could not rename.",
                     )
                 }
+            }
+        }
+    }
+
+    fun askDelete(open: Boolean) = _state.update { it.copy(confirmingDelete = open, error = null) }
+
+    fun delete() {
+        val id = categoryId ?: return
+        _state.update { it.copy(busy = true, confirmingDelete = false) }
+        viewModelScope.launch {
+            val result = repository.delete(id)
+            val api = result.exceptionOrNull() as? ApiError
+            _state.update {
+                if (result.isSuccess) it.copy(busy = false, deleted = true)
+                else it.copy(
+                    busy = false,
+                    error = if (api?.isOffline == true) "You're offline. Deleting needs a connection."
+                    else api?.message ?: "Could not delete category.",
+                )
             }
         }
     }

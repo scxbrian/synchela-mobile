@@ -60,6 +60,30 @@ data class TransactionDto(
     val source: String? = null,
 )
 
+/** GET /transactions/{id}: one entry with everything the detail page shows. */
+@Serializable
+data class TransactionDetailDto(
+    val id: String,
+    @SerialName("occurred_on") val occurredOn: String,
+    @SerialName("occurred_at") val occurredAt: String? = null,
+    val kind: String,
+    val title: String,
+    val note: String? = null,
+    @SerialName("amount_minor") val amountMinor: Long = 0,
+    @SerialName("fee_minor") val feeMinor: Long = 0,
+    val category: String? = null,
+    val account: AccountRefDto? = null,
+    @SerialName("to_account") val toAccount: AccountRefDto? = null,
+    val source: String? = null,
+    @SerialName("external_ref") val externalRef: String? = null,
+    @SerialName("counterparty_name") val counterpartyName: String? = null,
+    @SerialName("balance_after_minor") val balanceAfterMinor: Long? = null,
+    @SerialName("exclude_from_totals") val excludeFromTotals: Boolean = false,
+)
+
+@Serializable
+data class TransactionEnvelopeDto(val transaction: TransactionDetailDto)
+
 /** GET /overview */
 @Serializable
 data class OverviewDto(
@@ -148,8 +172,34 @@ data class PayrollDto(
     @SerialName("total_deductions_minor") val totalDeductionsMinor: Long = 0,
     @SerialName("net_pay_minor") val netPayMinor: Long = 0,
     @SerialName("effective_tax_rate_pct") val effectiveTaxRatePct: Double = 0.0,
+    @SerialName("statutory_deductions_minor") val statutoryDeductionsMinor: Long = 0,
+    @SerialName("sacco_minor") val saccoMinor: Long = 0,
+    @SerialName("loan_minor") val loanMinor: Long = 0,
+    @SerialName("other_deductions_minor") val otherDeductionsMinor: Long = 0,
+    /** SACCO, loans and other check-offs together. */
+    @SerialName("voluntary_deductions_minor") val voluntaryDeductionsMinor: Long = 0,
+    @SerialName("working_days_per_month") val workingDaysPerMonth: Int = 22,
+    @SerialName("hours_per_day") val hoursPerDay: Double = 8.0,
+    @SerialName("daily_net_minor") val dailyNetMinor: Long = 0,
+    @SerialName("hourly_net_minor") val hourlyNetMinor: Long = 0,
     val locked: Boolean = false,
 )
+
+/** What the salary sheet sends to PUT /budgets/payroll. */
+data class PayrollInput(
+    val grossMinor: Long,
+    val saccoMinor: Long = 0,
+    val loanMinor: Long = 0,
+    val otherMinor: Long = 0,
+    val workingDays: Int = 22,
+    val hoursPerDay: Double = 8.0,
+)
+
+@Serializable
+data class CreatedAccountDto(val account: CreatedAccountRefDto? = null, val id: String? = null)
+
+@Serializable
+data class CreatedAccountRefDto(val id: String)
 
 @Serializable
 data class UsageLimitDto(
@@ -216,6 +266,8 @@ data class CategorySummaryDto(
     @SerialName("total_out_minor") val totalOutMinor: Long = 0,
     @SerialName("entry_count") val entryCount: Int = 0,
     @SerialName("account_count") val accountCount: Int = 0,
+    /** The wallets the money moved through, for "M-Pesa · Ziidi". */
+    val accounts: List<String> = emptyList(),
     @SerialName("first_seen") val firstSeen: String? = null,
     @SerialName("last_seen") val lastSeen: String? = null,
 )
