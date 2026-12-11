@@ -64,6 +64,7 @@ jobs:
           SYNCHELA_VERSION_CODE: ${{ github.run_number }}
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew  # a commit from Windows can drop the executable bit
           ./gradlew :composeApp:testDebugUnitTest :composeApp:assembleRelease --no-daemon
           cp composeApp/build/outputs/apk/release/composeApp-release.apk "SyncHela-${{ steps.version.outputs.name }}.apk"
 
