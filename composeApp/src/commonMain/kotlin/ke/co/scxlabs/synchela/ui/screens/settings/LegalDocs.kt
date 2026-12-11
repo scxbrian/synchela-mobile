@@ -12,7 +12,7 @@ object LegalDocs {
         "Terms of Service",
         "Effective December 7, 2026 · Last Updated December 7, 2026",
         listOf(
-            LegalBlock(LegalKind.PARAGRAPH, "Welcome to **SyncHela** (“SyncHela,” “we,” “our,” or “us”), a personal finance tracking and ledger management platform operated by **SCX Labs**, based in Eldoret, Kenya. By accessing or using the SyncHela web application (synchela.pages.dev), mobile applications, or related APIs (collectively, the “Service”), you agree to be bound by these Terms of Service (“Terms”)."),
+            LegalBlock(LegalKind.PARAGRAPH, "Welcome to **SyncHela** (“SyncHela,” “we,” “our,” or “us”), a personal finance tracking and ledger management platform operated by **SCX Labs**, based in Eldoret, Kenya. By accessing or using the SyncHela web application (synchela.scxlabs.co.ke), mobile applications, or related APIs (collectively, the “Service”), you agree to be bound by these Terms of Service (“Terms”)."),
             LegalBlock(LegalKind.HEADING, "1. Eligibility & Account Registration"),
             LegalBlock(LegalKind.BULLET, "You must be at least **18 years old** and capable of entering into a binding contract under the laws of Kenya to use the Service."),
             LegalBlock(LegalKind.BULLET, "You may register using an email address and password or via supported third-party authentication providers (Google Sign-In or Sign in with Apple)."),

@@ -8,6 +8,6 @@ class AppLinks(private val webBase: String = WEB_BASE) {
     val plans: String get() = "${webBase.trimEnd('/')}/#account"
 
     companion object {
-        const val WEB_BASE = "https://synchela.pages.dev"
+        const val WEB_BASE = "https://synchela.scxlabs.co.ke/app"
     }
 }
