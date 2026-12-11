@@ -6,7 +6,11 @@ import androidx.compose.runtime.Composable
 class IosSmsInbox : SmsInbox {
     override val supported = false
     override fun hasPermission() = false
-    override fun read(sinceMillis: Long): List<Sms> = emptyList()
+    override fun read(sinceMillis: Long, untilMillis: Long): List<Sms> = emptyList()
+}
+
+class IosBackgroundSend : BackgroundSend {
+    override fun schedule() = Unit
 }
 
 @Composable

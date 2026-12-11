@@ -46,8 +46,11 @@ import ke.co.scxlabs.synchela.ui.components.Eyebrow
 import ke.co.scxlabs.synchela.ui.components.Field
 import ke.co.scxlabs.synchela.ui.components.FormError
 import ke.co.scxlabs.synchela.ui.components.Glyph
+import ke.co.scxlabs.synchela.ui.components.HubLabel
 import ke.co.scxlabs.synchela.ui.components.HubMenu
 import ke.co.scxlabs.synchela.ui.components.HubRow
+import ke.co.scxlabs.synchela.ui.components.HubSwitch
+import ke.co.scxlabs.synchela.ui.components.StatusChip
 import ke.co.scxlabs.synchela.ui.components.LocalToast
 import ke.co.scxlabs.synchela.ui.components.PillButton
 import ke.co.scxlabs.synchela.ui.components.RowDivider
@@ -59,8 +62,9 @@ import ke.co.scxlabs.synchela.ui.theme.Synchela
 import ke.co.scxlabs.synchela.ui.theme.toneColors
 
 /**
- * Settings, laid out as the web's js/views/settings.js: a balance-discrepancy card when the
- * Pro check finds one, then Theme, Import, SMS forwarder, Export, the policies, and Reset.
+ * Settings: the app and your data. A balance-discrepancy card when the Pro check finds one,
+ * then Appearance, Your data (SMS, import, export), Notifications, About, and Reset.
+ * Account (the photo in the bottom bar) holds what is about you: profile, plan, security.
  */
 @Composable
 fun SettingsScreen(
@@ -76,6 +80,14 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsState()
     RefreshOnPull(false, viewModel::refresh)
     val mode by viewModel.themeMode.collectAsState()
+    val hidden by viewModel.hideBalances.collectAsState()
+    val sms = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.sms.SmsCapture>()
+    val notifier = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.notify.Notifier>()
+    var notifyOn by remember { mutableStateOf(notifier.allowed()) }
+    val (_, askNotify) = ke.co.scxlabs.synchela.core.notify.rememberNotificationPermission { granted ->
+        notifyOn = granted && notifier.allowed()
+        if (!granted) notifier.openSystemSettings() // Android stops asking after two "Don't allow"s
+    }
     val colors = Synchela.colors
     val toast = LocalToast.current
     val systemDark = isSystemInDarkTheme()
@@ -99,54 +111,90 @@ fun SettingsScreen(
         contentPadding = screenPadding(top = 4.dp),
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s4),
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).pressable(onClick = onBack).semantics { contentDescription = "Back to account" },
-                    contentAlignment = Alignment.Center,
-                ) { Glyph("arrow-left", colors.ink, size = 22.dp) }
-                Column {
-                    Text("Settings", color = colors.ink, fontSize = Synchela.fontSizes.lg, fontWeight = FontWeight.Bold)
-                    Eyebrow("Appearance, data import, policies, and ledger reset")
-                }
-            }
-        }
-
         if (state.flagged.isNotEmpty()) {
             item { Discrepancy(state.flagged, state.syncing, viewModel::syncBalance, onImport, onOpenTransaction) }
         }
 
         item {
+            Column {
+                HubLabel("Appearance")
+                HubMenu {
+                    HubRow(
+                        "Theme", if (mode == ThemeMode.SYSTEM) "Following your phone (${if (dark) "dark" else "light"} now)" else if (dark) "Dark" else "Light",
+                        leading = { ToneTile("contrast", Tone.PURPLE) },
+                    )
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = 64.dp, end = Synchela.space.s3, bottom = Synchela.space.s2),
+                        horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2),
+                    ) {
+                        listOf(ThemeMode.SYSTEM to "Phone", ThemeMode.LIGHT to "Light", ThemeMode.DARK to "Dark").forEach { (m, label) ->
+                            ChipButton(if (m == mode) "$label ✓" else label, { viewModel.setTheme(m) }, enabled = m != mode)
+                        }
+                    }
+                    HubRow(
+                        "Hide balances on Home", "Mask totals and wallet balances when others can see your screen",
+                        leading = { ToneTile("wallet", Tone.OLIVE) },
+                        onClick = { viewModel.setHideBalances(!hidden) },
+                        trailing = { HubSwitch(hidden, viewModel::setHideBalances) },
+                    )
+                }
+            }
+        }
+
+        item {
+            Column {
+                HubLabel("Your data")
+                HubMenu {
+                    HubRow(
+                        "SMS capture",
+                        if (!sms.supported) "Not available on iPhone yet"
+                        else if (sms.enabled) "On · ${sms.capturedCount} messages read" else "Off · add M-Pesa and bank messages automatically",
+                        leading = { ToneTile("message", Tone.TEAL) },
+                        onClick = { smsOpen = true },
+                    )
+                    HubRow("Import data", "Upload M-Pesa/bank PDF statements or scan receipts", leading = { ToneTile("plus", Tone.AMBER) }, onClick = onImport)
+                    HubRow(
+                        "Export ledger backup", "Save your accounts and transactions (CSV or JSON)",
+                        leading = { ToneTile("list", Tone.CYAN) },
+                        onClick = { exporting = true },
+                    )
+                }
+            }
+        }
+
+        if (notifier.supported) {
+            item {
+                Column {
+                    HubLabel("Notifications")
+                    HubMenu {
+                        HubRow(
+                            "Budget alerts and imports",
+                            if (notifyOn) "On · a budget at 80% or over, and when old messages are in" else "Off · tap to allow",
+                            leading = { ToneTile("gauge", Tone.CORAL) },
+                            onClick = { if (notifyOn) notifier.openSystemSettings() else askNotify() },
+                            trailing = { StatusChip(if (notifyOn) "ON" else "OFF") },
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Column {
+                HubLabel("About")
+                HubMenu {
+                    HubRow("Privacy Policy", "Zero-retention SMS guarantee & Kenya DPA rights", leading = { ToneTile("user", Tone.GREEN) }, onClick = { viewModel.openLegal(LegalDocs.privacy) })
+                    HubRow("Terms of Service", "Usage terms, disclaimers, and governing law", leading = { ToneTile("list", Tone.OLIVE) }, onClick = { viewModel.openLegal(LegalDocs.terms) })
+                    HubRow("Version", ke.co.scxlabs.synchela.core.app.appVersion, leading = { ToneTile("settings", Tone.CYAN) })
+                }
+            }
+        }
+
+        item {
             HubMenu {
                 HubRow(
-                    "Theme", if (dark) "Dark mode active" else "Light mode active",
-                    leading = { ToneTile("contrast", Tone.PURPLE) },
-                    trailing = {
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape).background(colors.surface2).border(1.dp, colors.line, CircleShape)
-                                .pressable { viewModel.toggleTheme(dark) }
-                                .semantics { contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode" },
-                            contentAlignment = Alignment.Center,
-                        ) { Glyph("contrast", colors.ink, size = 18.dp) }
-                    },
-                )
-                HubRow("Import data", "Upload M-Pesa/bank PDF statements or scan receipts", leading = { ToneTile("plus", Tone.AMBER) }, onClick = onImport)
-                HubRow(
-                    "SMS capture", "Add M-Pesa and bank messages automatically",
-                    leading = { ToneTile("message", Tone.TEAL) },
-                    onClick = { smsOpen = true },
-                )
-                HubRow(
-                    "Export ledger backup", "Save your accounts and transactions (CSV or JSON)",
-                    leading = { ToneTile("list", Tone.CYAN) },
-                    onClick = { exporting = true },
-                )
-                HubRow("Privacy Policy", "Zero-retention SMS guarantee & Kenya DPA rights", leading = { ToneTile("user", Tone.GREEN) }, onClick = { viewModel.openLegal(LegalDocs.privacy) })
-                HubRow("Terms of Service", "Usage terms, disclaimers, and governing law", leading = { ToneTile("list", Tone.OLIVE) }, onClick = { viewModel.openLegal(LegalDocs.terms) })
-                RowDivider(Modifier.padding(horizontal = Synchela.space.s2))
-                HubRow(
                     "Reset financial data", "Delete all transactions & uploads without deleting your account",
-                    leading = { ToneTile("settings", Tone.CORAL) },
+                    leading = { ToneTile("trash", Tone.CORAL) },
                     onClick = { viewModel.openReset(true) },
                     titleColor = colors.negInk,
                 )

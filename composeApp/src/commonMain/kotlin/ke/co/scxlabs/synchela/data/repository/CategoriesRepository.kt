@@ -27,6 +27,10 @@ class CategoriesRepository(
     fun observeDetail(categoryId: String): Flow<CategoryDetailDto?> =
         cache.observe("category:$categoryId", CategoryDetailDto.serializer())
 
+    /** The next [size] entries after [offset], for "Load more". Online only; not cached. */
+    suspend fun detailPage(categoryId: String, offset: Int, size: Int = 100): Result<CategoryDetailDto> =
+        runCatching { api.categoryDetail(categoryId, limit = size, offset = offset) }
+
     suspend fun refreshDetail(categoryId: String): ApiError? = try {
         cache.put("category:$categoryId", CategoryDetailDto.serializer(), api.categoryDetail(categoryId))
         null

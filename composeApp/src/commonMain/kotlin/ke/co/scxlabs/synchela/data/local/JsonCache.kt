@@ -7,6 +7,7 @@ import ke.co.scxlabs.synchela.core.time.Nairobi
 import ke.co.scxlabs.synchela.db.SynchelaDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.KSerializer
 
@@ -22,7 +23,10 @@ class JsonCache(private val db: SynchelaDatabase) {
         db.syncQueries.getState(key)
             .asFlow()
             .mapToOneOrNull(Dispatchers.Default)
-            .map { row -> row?.state_value?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() } }
+            // Any write to sync_state wakes every observer; only a real change should reach a screen.
+            .map { it?.state_value }
+            .distinctUntilChanged()
+            .map { value -> value?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() } }
 
     fun <T> put(key: String, serializer: KSerializer<T>, value: T) {
         db.syncQueries.putState(key, json.encodeToString(serializer, value), Nairobi.nowEpochMillis())

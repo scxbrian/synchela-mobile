@@ -426,7 +426,7 @@ private fun HistoryStep(s: OnboardingState, job: ImportJobDto?, vm: OnboardingVi
         }
     }
     Panel {
-        OptionHead("message", "Capture M-Pesa and bank SMS", "SyncHela will read new money messages on this phone and keep only the transaction. Messages from people and one-time codes never leave the phone.")
+        OptionHead("message", "Capture M-Pesa and bank SMS", "SyncHela will read money messages on this phone and keep only the transaction. Messages from people and one-time codes never leave the phone. Sending starts as soon as you allow it.")
         val capture = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.sms.SmsCapture>()
         if (!capture.supported) {
             Text("Not available on iPhone yet.", color = colors.ink3, fontSize = Synchela.fontSizes.xs)
@@ -441,11 +441,47 @@ private fun HistoryStep(s: OnboardingState, job: ImportJobDto?, vm: OnboardingVi
                     color = colors.accent, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.clip(CircleShape).background(colors.accentWash).padding(horizontal = 10.dp, vertical = 5.dp),
                 )
+                // Straight on to the messages already here; it keeps sending while setup goes on.
+                ke.co.scxlabs.synchela.ui.components.SmsHistoryChoice()
+                ke.co.scxlabs.synchela.ui.components.SmsSendProgress()
             } else {
                 PillButton(
                     "Turn on SMS capture",
                     { if (capture.hasPermission()) { capture.enabled = true; smsOn = true } else askSms() },
                     Modifier.fillMaxWidth(), style = ButtonStyle.SOFT,
+                )
+            }
+        }
+    }
+    NotificationsPanel()
+}
+
+/** Budget alerts and "your messages are in": asked for here, while the reason is fresh. */
+@Composable
+private fun NotificationsPanel() {
+    val colors = Synchela.colors
+    val notifier = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.notify.Notifier>()
+    if (!notifier.supported) return
+    var on by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(notifier.allowed()) }
+    var denied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val (_, ask) = ke.co.scxlabs.synchela.core.notify.rememberNotificationPermission { granted ->
+        on = granted && notifier.allowed()
+        denied = !granted
+    }
+    Panel {
+        OptionHead("gauge", "Turn on notifications", "Hear when a budget reaches 80% or goes over, and when your old messages are all in. Nothing else, and never ads.")
+        if (on) {
+            Text(
+                "Notifications are on",
+                color = colors.accent, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.clip(CircleShape).background(colors.accentWash).padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+        } else {
+            PillButton("Allow notifications", ask, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT)
+            if (denied) {
+                Text(
+                    "Android didn't allow it. You can turn them on later in the phone's Settings → Apps → SyncHela → Notifications.",
+                    color = colors.ink3, fontSize = Synchela.fontSizes.xs,
                 )
             }
         }

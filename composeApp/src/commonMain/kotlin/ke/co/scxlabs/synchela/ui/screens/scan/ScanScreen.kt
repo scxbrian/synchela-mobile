@@ -334,7 +334,7 @@ private fun MatchRow(tx: TransactionDto, busy: Boolean, onAttach: () -> Unit, on
         horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(tx.title, color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(ke.co.scxlabs.synchela.domain.PayeeName.of(tx.title), color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(runCatching { Dates.formatDay(tx.occurredOn) }.getOrNull(), tx.account?.name, Money.format(tx.amountMinor, cents = false)).joinToString(" · "),
                 color = colors.ink3, fontSize = Synchela.fontSizes.xs, maxLines = 1,

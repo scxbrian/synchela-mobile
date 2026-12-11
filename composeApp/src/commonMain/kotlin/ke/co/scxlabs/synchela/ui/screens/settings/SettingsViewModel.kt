@@ -32,10 +32,19 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val account: AccountRepository,
     private val theme: ThemePreference,
+    private val privacy: ke.co.scxlabs.synchela.core.prefs.BalancePrivacy,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
     val themeMode: StateFlow<ThemeMode> = theme.mode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
+    val hideBalances: StateFlow<Boolean> = privacy.hidden.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setTheme(mode: ThemeMode) = theme.set(mode)
+
+    fun setHideBalances(hidden: Boolean) {
+        privacy.set(hidden)
+        _state.update { it.copy(message = if (hidden) "Balances hidden on Home." else "Balances shown on Home.") }
+    }
 
     init {
         loadReconcile()

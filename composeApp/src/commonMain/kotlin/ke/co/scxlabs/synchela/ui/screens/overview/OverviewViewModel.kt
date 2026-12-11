@@ -27,6 +27,8 @@ class OverviewViewModel(
     private val repository: OverviewRepository,
     private val sync: SyncEngine,
     private val periods: PeriodStore,
+    private val sms: ke.co.scxlabs.synchela.core.sms.SmsCapture,
+    private val alerts: ke.co.scxlabs.synchela.core.notify.Alerts,
 ) : ViewModel() {
 
     /** The app-wide period (the navigator above the screen), as the API's two parameters. */
@@ -35,7 +37,8 @@ class OverviewViewModel(
     private val _state = MutableStateFlow(Loaded<Overview>())
     val state: StateFlow<Loaded<Overview>> = _state.asStateFlow()
 
-    val pendingWrites = sync.pendingCount
+    /** The person's own unsent entries. Queued SMS have their own progress bar. */
+    val pendingWrites = sync.pendingOwn
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val cached = period.flatMapLatest { repository.observe(it.granularity, it.anchorIso) }
@@ -63,8 +66,10 @@ class OverviewViewModel(
             // Send anything the person entered while offline before reading the roll-up back,
             // or the totals would arrive without their newest entry in them.
             runCatching { sync.drain() }
+            sms.startSending() // picks up SMS left from before, e.g. queued while signed out
 
             val error = repository.refresh(current.granularity, current.anchorIso)
+            if (error == null) runCatching { alerts.checkBudgets() }
             _state.update {
                 it.copy(
                     refreshing = false,

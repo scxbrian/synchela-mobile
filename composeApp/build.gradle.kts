@@ -58,6 +58,7 @@ kotlin {
         androidMain.dependencies {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.biometric)
             implementation(libs.androidx.credentials)
             implementation(libs.androidx.credentials.play)
@@ -102,6 +103,12 @@ compose.resources {
 val buildProps = Properties().apply {
     rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
+/** A git answer for version naming, or null outside a git checkout (e.g. a source zip). */
+fun git(vararg args: String): String? = runCatching {
+    providers.exec { commandLine("git", *args); isIgnoreExitValue = true }
+        .standardOutput.asText.get().trim().takeIf { it.isNotEmpty() }
+}.getOrNull()
+
 fun setting(property: String, env: String): String? =
     System.getenv(env)?.takeIf { it.isNotBlank() } ?: buildProps.getProperty(property)?.takeIf { it.isNotBlank() }
 
@@ -116,10 +123,14 @@ android {
         applicationId = "ke.co.scxlabs.synchela"
         minSdk = libs.versions.androidMinSdk.get().toInt()
         targetSdk = libs.versions.androidTargetSdk.get().toInt()
-        // CI sets these from the git tag (v0.2.0) and the run number, so every APK can
-        // install over the last one.
-        versionCode = setting("synchela.versionCode", "SYNCHELA_VERSION_CODE")?.toInt() ?: 1
-        versionName = setting("synchela.versionName", "SYNCHELA_VERSION_NAME") ?: "0.1.0"
+        // Versions: MAJOR.MINOR.PATCH from the git tag. A release is cut by tagging (v0.2.0);
+        // CI then sets the name from the tag and the code from its run number, so every APK
+        // installs over the last. Local builds say where they come from instead: the last tag
+        // plus "-dev" (0.2.0-dev), numbered by commit count.
+        versionCode = setting("synchela.versionCode", "SYNCHELA_VERSION_CODE")?.toInt()
+            ?: git("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
+        versionName = setting("synchela.versionName", "SYNCHELA_VERSION_NAME")
+            ?: ((git("describe", "--tags", "--abbrev=0", "--match", "v*")?.removePrefix("v") ?: "0.1.0") + "-dev")
         // Google's OAuth *web* client id (public, not a secret): native Google sign-in asks for
         // ID tokens addressed to it, which the API checks. Set synchela.googleWebClientId in
         // local.properties; empty hides the Google button.

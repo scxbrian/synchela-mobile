@@ -289,6 +289,18 @@ data class BudgetsDto(
     val budgets: List<BudgetItemDto> = emptyList(),
     val payroll: PayrollDto? = null,
     val limits: BudgetLimitsDto? = null,
+    val alerts: List<BudgetAlertDto> = emptyList(),
+)
+
+/** A budget at 80% ("warning") or over ("exceeded") this period. */
+@Serializable
+data class BudgetAlertDto(
+    @SerialName("category_id") val categoryId: String,
+    @SerialName("category_name") val categoryName: String,
+    val status: String,
+    @SerialName("pct_used") val pctUsed: Int = 0,
+    @SerialName("spent_minor") val spentMinor: Long = 0,
+    @SerialName("limit_minor") val limitMinor: Long = 0,
 )
 
 // ---- GET /insights ---------------------------------------------------------------------
@@ -399,3 +411,9 @@ data class ReceiptDto(
     @SerialName("invoice_number") val invoiceNumber: String? = null,
     @SerialName("qr_url") val qrUrl: String? = null,
 )
+
+@Serializable
+data class SmsBatchDto(val results: List<SmsResultDto> = emptyList())
+
+@Serializable
+data class SmsResultDto(val status: String = "", val reason: String? = null)

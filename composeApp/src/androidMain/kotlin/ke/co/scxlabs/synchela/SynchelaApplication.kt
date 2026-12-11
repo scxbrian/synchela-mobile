@@ -10,5 +10,8 @@ class SynchelaApplication : Application() {
         initKoin(apiBase = BuildConfig.API_BASE) {
             androidContext(this@SynchelaApplication)
         }
+        // Anything left from the last session (an unfinished backfill, SMS caught offline)
+        // carries on as soon as the app opens.
+        org.koin.core.context.GlobalContext.get().get<ke.co.scxlabs.synchela.core.sms.SmsCapture>().startSending()
     }
 }

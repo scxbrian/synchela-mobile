@@ -16,6 +16,8 @@ actual val platformModule: Module = module {
     single<DeviceInfo> { AndroidDeviceInfo() }
     single<ke.co.scxlabs.synchela.core.security.Biometrics> { ke.co.scxlabs.synchela.security.AndroidBiometrics(androidContext()) }
     single<ke.co.scxlabs.synchela.core.security.PinVault> { ke.co.scxlabs.synchela.security.AndroidPinVault(androidContext()) }
+    single<ke.co.scxlabs.synchela.core.sms.BackgroundSend> { ke.co.scxlabs.synchela.core.sms.AndroidBackgroundSend(androidContext()) }
+    single<ke.co.scxlabs.synchela.core.notify.Notifier> { ke.co.scxlabs.synchela.core.notify.AndroidNotifier(androidContext()) }
     single<ke.co.scxlabs.synchela.core.sms.SmsInbox> { ke.co.scxlabs.synchela.core.sms.AndroidSmsInbox(androidContext()) }
     single<ke.co.scxlabs.synchela.core.scan.ReceiptReader> { ke.co.scxlabs.synchela.scan.AndroidReceiptReader() }
     single<ke.co.scxlabs.synchela.core.security.SocialSignIn> { ke.co.scxlabs.synchela.security.AndroidSocialSignIn(ke.co.scxlabs.synchela.BuildConfig.GOOGLE_WEB_CLIENT_ID) }

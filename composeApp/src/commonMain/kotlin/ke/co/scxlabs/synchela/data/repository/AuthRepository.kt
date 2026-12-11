@@ -134,6 +134,12 @@ class AuthRepository(
         adopt(api.updateProfile(displayName = name.trim()).user)
     }
 
+    /** [jpeg] is already square and small (see rememberPhotoPicker). */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    suspend fun setPhoto(jpeg: ByteArray): Result<Unit> = runCatching {
+        adopt(api.setAvatar("data:image/jpeg;base64," + kotlin.io.encoding.Base64.encode(jpeg)).user)
+    }
+
     suspend fun removePhoto(): Result<Unit> = runCatching { adopt(api.updateProfile(removeAvatar = true).user) }
 
     /** Other browser sessions end; this phone's device token keeps working. */

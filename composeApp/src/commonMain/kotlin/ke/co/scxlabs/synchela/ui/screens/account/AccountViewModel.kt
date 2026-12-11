@@ -69,6 +69,11 @@ class AccountViewModel(
         write("Name updated.") { auth.updateName(name) }
     }
 
+    fun setPhoto(jpeg: ByteArray?) {
+        if (jpeg == null) return // backed out of the picker
+        write("Profile picture updated.", closeSheet = false) { auth.setPhoto(jpeg) }
+    }
+
     fun removePhoto() = write("Profile picture removed.", closeSheet = false) { auth.removePhoto() }
 
     fun changePassword(current: String, new: String) {

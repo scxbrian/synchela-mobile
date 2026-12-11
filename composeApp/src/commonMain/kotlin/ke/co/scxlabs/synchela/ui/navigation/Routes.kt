@@ -38,13 +38,16 @@ sealed interface Route {
     }
 }
 
-/** The five destinations in the bottom bar, in the web app's order. */
+/**
+ * The five destinations in the bottom bar. Insights is not one: it opens from Home's Insights
+ * button. The last slot is the person (their photo), which opens Account.
+ */
 val BOTTOM_TABS: List<Pair<Route, String>> = listOf(
     Route.Overview to "home",
     Route.Ledger to "list",
-    Route.Insights to "chart",
     Route.Budgets to "gauge",
     Route.Categories to "tag",
+    Route.Account to "user",
 )
 
 /**

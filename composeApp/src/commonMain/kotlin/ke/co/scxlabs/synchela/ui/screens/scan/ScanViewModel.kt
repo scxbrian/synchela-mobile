@@ -165,7 +165,7 @@ class ScanViewModel(
                 else -> "$existing\n$add"
             }
             edits.setNote(tx.id, note).fold(
-                onSuccess = { _state.update { it.copy(attaching = null, attachedTo = tx.title) } },
+                onSuccess = { _state.update { it.copy(attaching = null, attachedTo = ke.co.scxlabs.synchela.domain.PayeeName.of(tx.title)) } },
                 onFailure = { e -> _state.update { it.copy(attaching = null, error = e.message ?: "Couldn't attach the receipt.") } },
             )
         }

@@ -41,7 +41,9 @@ import ke.co.scxlabs.synchela.data.repository.toDomain
 import ke.co.scxlabs.synchela.domain.format.DayGroups
 import ke.co.scxlabs.synchela.domain.format.Dates
 import ke.co.scxlabs.synchela.domain.format.Money
+import ke.co.scxlabs.synchela.ui.components.ButtonStyle
 import ke.co.scxlabs.synchela.ui.components.Card
+import ke.co.scxlabs.synchela.ui.components.PillButton
 import ke.co.scxlabs.synchela.ui.components.DayHeader
 import ke.co.scxlabs.synchela.ui.components.Eyebrow
 import ke.co.scxlabs.synchela.ui.components.Glyph
@@ -132,13 +134,13 @@ fun CategoryDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2),
             ) {
                 Text("Transactions", color = colors.ink, fontSize = Synchela.fontSizes.base, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                Eyebrow("${data.transactions.size} shown")
+                Eyebrow(if (state.total > state.transactions.size) "${state.transactions.size} of ${state.total}" else "${state.transactions.size} shown")
                 RoundButton("plus", "Add entries to this category", fill = androidx.compose.ui.graphics.Color.Transparent, tint = colors.ink) {
                     adding = true
                 }
             }
         }
-        val rows = data.transactions.map { it.toDomain() }
+        val rows = state.transactions.map { it.toDomain() }
         if (rows.isEmpty()) {
             item {
                 Box(Modifier.fillMaxWidth().cardSegment(Segment.BOTTOM).padding(bottom = Synchela.space.s5)) {
@@ -156,6 +158,23 @@ fun CategoryDetailScreen(
                     Column(Modifier.fillMaxWidth().cardSegment(Segment.MIDDLE)) {
                         if (index > 0) RowDivider()
                         TransactionRow(transaction = tx, onClick = { onOpenTransaction(tx.id) })
+                    }
+                }
+            }
+            if (state.hasMore || state.moreError != null) {
+                item(key = "more") {
+                    Column(
+                        Modifier.fillMaxWidth().cardSegment(Segment.MIDDLE).padding(top = Synchela.space.s3),
+                        verticalArrangement = Arrangement.spacedBy(Synchela.space.s2),
+                    ) {
+                        state.moreError?.let { Notice(message = it, tone = NoticeTone.WARN) }
+                        if (state.hasMore) {
+                            val left = state.total - state.transactions.size
+                            PillButton(
+                                if (state.loadingMore) "Loading…" else "Load ${minOf(left, 100)} more ($left left)",
+                                viewModel::loadMore, Modifier.fillMaxWidth(), style = ButtonStyle.SOFT, enabled = !state.loadingMore,
+                            )
+                        }
                     }
                 }
             }
@@ -325,7 +344,7 @@ private fun AddEntriesSheet(categoryId: String, categoryName: String, kind: Stri
                         ) {
                             androidx.compose.material3.Checkbox(on, { picked = if (on) picked - t.id else picked + t.id }, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = colors.accent, uncheckedColor = colors.ink3))
                             Column(Modifier.weight(1f)) {
-                                Text(t.title, color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(ke.co.scxlabs.synchela.domain.PayeeName.of(t.title), color = colors.ink, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     listOfNotNull(runCatching { ke.co.scxlabs.synchela.domain.format.Dates.formatDay(t.occurredOn) }.getOrNull(), t.category ?: "Uncategorised").joinToString(" · "),
                                     color = colors.ink3, fontSize = Synchela.fontSizes.xs, maxLines = 1,

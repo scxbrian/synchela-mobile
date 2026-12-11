@@ -60,6 +60,11 @@ class SynchelaApi(private val client: ApiClient) {
         client.get("/health", JsonObject.serializer())
     }
 
+    /** Which SMS reader the server runs ("1" when it doesn't say: older servers). */
+    suspend fun smsParserVersion(): String =
+        client.get("/health", JsonObject.serializer())["sms_parser"]
+            ?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } ?: "1"
+
     suspend fun me(): MeDto = client.get("/auth/me", MeDto.serializer())
 
     /**
@@ -81,6 +86,10 @@ class SynchelaApi(private val client: ApiClient) {
                 if (removeAvatar) put("avatar_url", kotlinx.serialization.json.JsonNull)
             },
         )
+
+    /** [dataUrl] is the photo itself, as `data:image/jpeg;base64,...` (the web stores the same). */
+    suspend fun setAvatar(dataUrl: String): MeDto =
+        client.patch("/auth/me", MeDto.serializer(), buildJsonObject { put("avatar_url", dataUrl) })
 
     suspend fun patchMe(body: JsonObject): MeDto = client.patch("/auth/me", MeDto.serializer(), body)
 
@@ -213,8 +222,8 @@ class SynchelaApi(private val client: ApiClient) {
             mapOf("granularity" to granularity, "date" to anchorDate),
         )
 
-    suspend fun categoryDetail(categoryId: String, limit: Int = 100): CategoryDetailDto =
-        client.get("/categories/$categoryId", CategoryDetailDto.serializer(), mapOf("limit" to limit.toString()))
+    suspend fun categoryDetail(categoryId: String, limit: Int = 100, offset: Int = 0): CategoryDetailDto =
+        client.get("/categories/$categoryId", CategoryDetailDto.serializer(), mapOf("limit" to limit.toString(), "offset" to offset.toString()))
 
     // ---- categories (online only, like the web) ------------------------------------------
     /** Returns the new category's id. */
@@ -337,4 +346,12 @@ class SynchelaApi(private val client: ApiClient) {
     suspend fun ingestSms(payload: JsonObject) {
         client.postIgnoringBody("/ingest/sms", payload)
     }
+
+    /** Up to 100 messages in one request; one result per message, in the order sent. */
+    suspend fun ingestSmsBatch(messages: List<JsonObject>): SmsBatchDto =
+        client.post(
+            "/ingest/sms/batch",
+            SmsBatchDto.serializer(),
+            buildJsonObject { put("messages", kotlinx.serialization.json.JsonArray(messages)) },
+        )
 }

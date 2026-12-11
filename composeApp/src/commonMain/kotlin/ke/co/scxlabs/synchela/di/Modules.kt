@@ -68,14 +68,18 @@ fun appModule(apiBase: String): Module = module {
     single { ke.co.scxlabs.synchela.ui.screens.onboarding.IntroStore(get()) }
     single { ke.co.scxlabs.synchela.core.security.AppLock(vault = get(), biometrics = get(), api = get(), db = get()) }
     single { ke.co.scxlabs.synchela.data.repository.EditRepository(api = get(), sync = get(), ledger = get()) }
-    single { ke.co.scxlabs.synchela.data.repository.AccountRepository(api = get(), cache = get()) }
+    single { ke.co.scxlabs.synchela.data.repository.AccountRepository(api = get(), cache = get(), sms = get()) }
     single { LedgerRepository(db = get(), api = get(), cache = get()) }
     single { BudgetsRepository(db = get(), api = get()) }
     single { JsonCache(get()) }
+    single { ke.co.scxlabs.synchela.core.notify.Alerts(api = get(), db = get(), notifier = get()) }
     single { InsightsRepository(cache = get(), api = get()) }
     single { CategoriesRepository(cache = get(), api = get()) }
     single { SyncEngine(db = get(), api = get()) }
-    single { ke.co.scxlabs.synchela.core.sms.SmsCapture(inbox = get(), sync = get(), db = get()) }
+    single { ke.co.scxlabs.synchela.core.sms.SmsCapture(
+        inbox = get(), sync = get(), db = get(), background = get(), alerts = get(),
+        serverReader = { runCatching { get<SynchelaApi>().smsParserVersion() }.getOrNull() },
+    ) }
     single { AuthRepository(api = get(), tokens = get(), db = get(), device = get()) }
 
     viewModelOf(::LoginViewModel)

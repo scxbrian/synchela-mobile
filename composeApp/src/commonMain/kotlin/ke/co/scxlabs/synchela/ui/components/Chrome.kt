@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,84 +60,57 @@ val LocalToast = compositionLocalOf<(String) -> Unit> { {} }
 /** What the header's status dot says. */
 
 /**
- * The web's .topbar: avatar on the left, the screen title (or, on Home, the logo) in the
- * middle, and the sync dot and Settings button on the right. On Home the avatar grows into
- * the "Good afternoon / Brian" pill.
+ * The header: the logo on the left (with the name on Home), the screen title in the middle
+ * elsewhere, and the sync dot and Settings on the right. The person's photo lives at the end
+ * of the bottom bar.
  */
 @Composable
 fun TopBar(
     title: String,
-    displayName: String,
     home: Boolean,
     connection: Connection,
     pending: Int,
     onCheckConnection: () -> Unit,
-    onAvatar: () -> Unit,
     onSettings: () -> Unit,
     onLogo: () -> Unit,
-    greeting: String,
     settingsActive: Boolean = false,
-    avatarUrl: String? = null,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = Synchela.colors
-    val initial = displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = Synchela.space.s4, end = Synchela.space.s4, top = Synchela.space.s4, bottom = Synchela.space.s2),
     ) {
-        // Left: on Home the avatar opens into the "Good evening / Brian" pill, then folds back
-        // to the avatar after 2.5 s (the web's bindProfilePill). Elsewhere it is just the avatar.
-        var greetOpen by remember { mutableStateOf(home) }
-        LaunchedEffect(home) {
-            greetOpen = home
-            if (home) {
-                delay(2500)
-                greetOpen = false
-            }
-        }
-        val pillFill by animateColorAsState(if (greetOpen) colors.surface2 else colors.surface2.copy(alpha = 0f))
-        val pillEnd by animateDpAsState(if (greetOpen) 14.dp else 0.dp)
-        Row(
+        if (onBack != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .size(38.dp)
+                    .surface(CircleShape, depth = Depth.TILE)
+                    .pressable(onClick = onBack)
+                    .semantics { contentDescription = "Back" },
+                contentAlignment = Alignment.Center,
+            ) { Glyph("chevron-left", colors.ink, size = 20.dp) }
+        } else Row(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .widthIn(max = 220.dp)
                 .clip(RoundedCornerShape(Synchela.shapes.pill))
-                .background(pillFill)
-                .clickable(onClick = onAvatar)
-                .padding(start = 4.dp, top = 4.dp, bottom = 4.dp, end = pillEnd),
+                .clickable(onClick = onLogo)
+                .semantics { contentDescription = "SyncHela, go Home" },
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Avatar(displayName, avatarUrl, 38.dp)
-            AnimatedVisibility(greetOpen, enter = expandHorizontally() + fadeIn(), exit = shrinkHorizontally() + fadeOut()) {
-                Column(Modifier.padding(start = 10.dp)) {
-                    Text(greeting, color = colors.ink3, fontSize = Synchela.fontSizes.xs, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(
-                        text = displayName.substringBefore(' '),
-                        color = colors.ink,
-                        fontSize = Synchela.fontSizes.sm,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            Box(Modifier.size(38.dp).surface(CircleShape, depth = Depth.TILE), contentAlignment = Alignment.Center) {
+                Image(rememberVectorPainter(SynchelaLogo.mark), contentDescription = null, modifier = Modifier.size(22.dp))
+            }
+            if (home) {
+                Text("SyncHela", color = colors.ink, fontSize = Synchela.fontSizes.lg, fontWeight = FontWeight.ExtraBold, maxLines = 1)
             }
         }
 
-        // Middle: the logo on Home, the screen title elsewhere.
-        if (home) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(38.dp)
-                    .surface(CircleShape, depth = Depth.TILE)
-                    .clickable(onClick = onLogo),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(rememberVectorPainter(SynchelaLogo.mark), contentDescription = "SyncHela", modifier = Modifier.size(22.dp))
-            }
-        } else {
+        if (!home) {
             Text(
                 text = title,
                 color = colors.ink,
@@ -230,6 +204,8 @@ fun FloatingNav(
     visible: Boolean,
     onSelect: (Route) -> Unit,
     modifier: Modifier = Modifier,
+    displayName: String = "",
+    avatarUrl: String? = null,
 ) {
     val colors = Synchela.colors
     AnimatedVisibility(
@@ -252,7 +228,7 @@ fun FloatingNav(
                 Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .then(if (active) Modifier else Modifier.width(48.dp))
+                        .then(if (active && tab != Route.Account) Modifier else Modifier.width(48.dp))
                         .clip(RoundedCornerShape(Synchela.shapes.pill))
                         .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.surface2)
                         .pressable { onSelect(tab) }
@@ -261,8 +237,16 @@ fun FloatingNav(
                     horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Glyph(glyph, if (active) colors.accent else colors.ink2, size = 22.dp)
-                    if (active) {
+                    if (tab == Route.Account) {
+                        // The person's own photo (or initial) rather than an icon.
+                        Avatar(
+                            displayName, avatarUrl, 32.dp,
+                            Modifier.then(if (active) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier),
+                        )
+                    } else {
+                        Glyph(glyph, if (active) colors.accent else colors.ink2, size = 22.dp)
+                    }
+                    if (active && tab != Route.Account) {
                         Text(tab.title, color = colors.accent, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }

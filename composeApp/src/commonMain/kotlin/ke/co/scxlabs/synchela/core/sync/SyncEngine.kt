@@ -1,13 +1,15 @@
 package ke.co.scxlabs.synchela.core.sync
 
 import app.cash.sqldelight.coroutines.asFlow
-import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOne
 import ke.co.scxlabs.synchela.core.network.ApiError
 import ke.co.scxlabs.synchela.core.time.Nairobi
 import ke.co.scxlabs.synchela.data.remote.SynchelaApi
+import ke.co.scxlabs.synchela.db.Pending_op
 import ke.co.scxlabs.synchela.db.SynchelaDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,10 +48,29 @@ class SyncEngine(
 
     private val draining = Mutex()
 
-    val pendingCount: Flow<Int> = db.syncQueries.observePending()
+    /** The server has no batch route (an older API): go one by one without asking each time. */
+    private var noBatchRoute = false
+
+    // Counts only: with thousands of SMS queued, reading every row on each change (as a list)
+    // churned memory and made the screen stutter while a backfill sent.
+    val pendingCount: Flow<Int> = db.syncQueries.countPending()
         .asFlow()
-        .mapToList(Dispatchers.Default)
-        .map { it.size }
+        .mapToOne(Dispatchers.Default)
+        .map { it.toInt() }
+
+    /** The person's own unsent writes, without queued SMS (those have their own progress bar). */
+    val pendingOwn: Flow<Int> = db.syncQueries.countExceptKind(Op.INGEST_SMS.wire)
+        .asFlow()
+        .mapToOne(Dispatchers.Default)
+        .map { it.toInt() }
+        .distinctUntilChanged()
+
+    /** SMS still waiting to go up: what the progress bar counts down. */
+    val pendingSms: Flow<Long> = db.syncQueries.countOfKind(Op.INGEST_SMS.wire)
+        .asFlow()
+        .mapToOne(Dispatchers.Default)
+
+    fun pendingSmsNow(): Long = db.syncQueries.countOfKind(Op.INGEST_SMS.wire).executeAsOne()
 
     /**
      * [payload] is the request body as the API expects it. The idempotency key is added for
@@ -75,23 +96,24 @@ class SyncEngine(
     }
 
     /**
-     * Sends what it can, oldest first, and stops at the first op that could not be delivered
-     * because the network is down — ordering matters, so a later op must not jump the queue.
+     * Sends what it can. First the person's own writes, oldest first, stopping at the first one
+     * that could not be delivered because the network is down: ordering matters there, so a
+     * later op must not jump the queue. Then up to [SMS_BATCH] captured SMS in one request:
+     * their order does not matter (each carries its own time), so they never hold up an entry
+     * typed today, however many years of old messages are queued.
      *
      * Returns how many ops were accepted by the server.
      */
     suspend fun drain(batch: Long = 50): Int = draining.withLock {
         var sent = 0
-        for (row in db.syncQueries.nextBatch(batch).executeAsList()) {
+        for (row in db.syncQueries.nextBatchExceptKind(Op.INGEST_SMS.wire, batch).executeAsList()) {
             val op = Op.of(row.kind)
             if (op == null) {
                 // An op written by a newer version of the app. Keep it; do not guess.
                 db.syncQueries.markFailed("Unknown op kind '${row.kind}'.", row.id)
                 continue
             }
-            val payload = runCatching {
-                json.decodeFromString(JsonObject.serializer(), row.payload_json)
-            }.getOrNull()
+            val payload = decode(row)
             if (payload == null) {
                 db.syncQueries.markFailed("Unreadable payload.", row.id)
                 continue
@@ -109,8 +131,63 @@ class SyncEngine(
                 }
             }
         }
-        sent
+        sent + sendSms(db.syncQueries.nextBatchOfKind(Op.INGEST_SMS.wire, SMS_BATCH).executeAsList())
     }
+
+    /**
+     * One batch of captured SMS. A message the server cannot use is dropped from the queue
+     * rather than retried forever: it is still on the phone, and the same text would get the
+     * same answer. Returns how many the server took (a duplicate counts: it is already there).
+     */
+    private suspend fun sendSms(rows: List<Pending_op>): Int {
+        val ready = rows.mapNotNull { row ->
+            decode(row)?.let { row to it } ?: run { db.syncQueries.delete(row.id); null }
+        }
+        if (ready.isEmpty()) return 0
+        if (noBatchRoute) return sendSmsOneByOne(ready)
+        val answer = try {
+            api.ingestSmsBatch(ready.map { it.second })
+        } catch (error: ApiError) {
+            if (error is ApiError.Http && (error.status == 404 || error.status == 405)) noBatchRoute = true
+            return when {
+                error.isOffline || (error is ApiError.Http && (error.status == 429 || error.status == 401 || error.status in 500..599)) -> 0
+                // An older server without the batch route, or one message the batch refused:
+                // one at a time finds and drops just the bad one.
+                else -> sendSmsOneByOne(ready)
+            }
+        }
+        var sent = 0
+        // One transaction, so the counts on screen move once per batch, not once per message.
+        db.transaction { ready.forEachIndexed { index, (row, _) ->
+            val result = answer.results.getOrNull(index)
+            if (result == null || result.status == "error") {
+                if (row.attempts >= 2) db.syncQueries.delete(row.id)
+                else db.syncQueries.markFailed("The server could not read this message.", row.id)
+            } else {
+                db.syncQueries.delete(row.id)
+                sent += 1
+            }
+        } }
+        return sent
+    }
+
+    private suspend fun sendSmsOneByOne(ready: List<Pair<Pending_op, JsonObject>>): Int {
+        var sent = 0
+        for ((row, payload) in ready) {
+            when (val outcome = send(Op.INGEST_SMS, payload)) {
+                Outcome.Applied -> { db.syncQueries.delete(row.id); sent += 1 }
+                is Outcome.Rejected -> db.syncQueries.delete(row.id)
+                is Outcome.Undelivered -> {
+                    db.syncQueries.markFailed(outcome.reason, row.id)
+                    return sent
+                }
+            }
+        }
+        return sent
+    }
+
+    private fun decode(row: Pending_op): JsonObject? =
+        runCatching { json.decodeFromString(JsonObject.serializer(), row.payload_json) }.getOrNull()
 
     private suspend fun send(op: Op, payload: JsonObject): Outcome =
         try {
@@ -142,6 +219,10 @@ class SyncEngine(
         data class Rejected(val reason: String) : Outcome
         /** We never got an answer. Keep it and try again later. */
         data class Undelivered(val reason: String) : Outcome
+    }
+
+    private companion object {
+        const val SMS_BATCH = 100L
     }
 
     fun newIdempotencyKey(): String =

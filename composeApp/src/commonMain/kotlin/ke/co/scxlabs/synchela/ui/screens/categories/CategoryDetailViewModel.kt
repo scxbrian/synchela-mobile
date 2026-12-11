@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ke.co.scxlabs.synchela.core.network.ApiError
 import ke.co.scxlabs.synchela.data.remote.CategoryDetailDto
+import ke.co.scxlabs.synchela.data.remote.TransactionDto
 import ke.co.scxlabs.synchela.data.repository.CategoriesRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +26,17 @@ data class CategoryDetailUiState(
     val confirmingDelete: Boolean = false,
     /** Set once the server has deleted it, so the screen can leave. */
     val deleted: Boolean = false,
-)
+    /** Older entries fetched with "Load more", after the cached first page. */
+    val more: List<TransactionDto> = emptyList(),
+    val loadingMore: Boolean = false,
+    val moreError: String? = null,
+) {
+    /** The first page and everything loaded after it, each entry once. */
+    val transactions: List<TransactionDto>
+        get() = ((data?.transactions ?: emptyList()) + more).distinctBy { it.id }
+    val total: Int get() = maxOf(data?.total ?: 0, transactions.size)
+    val hasMore: Boolean get() = data != null && transactions.size < total
+}
 
 class CategoryDetailViewModel(private val repository: CategoriesRepository) : ViewModel() {
     private val _state = MutableStateFlow(CategoryDetailUiState())
@@ -46,9 +57,31 @@ class CategoryDetailViewModel(private val repository: CategoriesRepository) : Vi
         refresh()
     }
 
+    fun loadMore() {
+        val id = categoryId ?: return
+        val current = _state.value
+        if (current.loadingMore || !current.hasMore) return
+        _state.update { it.copy(loadingMore = true, moreError = null) }
+        viewModelScope.launch {
+            repository.detailPage(id, offset = current.transactions.size).fold(
+                onSuccess = { page -> _state.update { it.copy(loadingMore = false, more = it.more + page.transactions) } },
+                onFailure = { e ->
+                    val api = e as? ApiError
+                    _state.update {
+                        it.copy(
+                            loadingMore = false,
+                            moreError = if (api?.isOffline == true) "You're offline. Older entries need a connection." else e.message ?: "Couldn't load more.",
+                        )
+                    }
+                },
+            )
+        }
+    }
+
     fun refresh() {
         val id = categoryId ?: return
-        _state.update { it.copy(refreshing = true) }
+        // A refresh can move entries in or out, so start the extra pages again.
+        _state.update { it.copy(refreshing = true, more = emptyList(), moreError = null) }
         viewModelScope.launch {
             val error = repository.refreshDetail(id)
             _state.update {

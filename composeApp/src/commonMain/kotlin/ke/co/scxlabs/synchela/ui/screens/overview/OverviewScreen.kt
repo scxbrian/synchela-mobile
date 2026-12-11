@@ -1,5 +1,7 @@
 package ke.co.scxlabs.synchela.ui.screens.overview
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +86,11 @@ fun OverviewScreen(
     val state by viewModel.state.collectAsState()
     RefreshOnPull(state.refreshing, viewModel::refresh)
     val pending by viewModel.pendingWrites.collectAsState(initial = 0)
+    // Only whether it is sending: the counts change every batch and must redraw the bar, not Home.
+    val smsCapture = org.koin.compose.koinInject<ke.co.scxlabs.synchela.core.sms.SmsCapture>()
+    val smsSending by androidx.compose.runtime.remember(smsCapture) {
+        smsCapture.progress.map { it != null }.distinctUntilChanged()
+    }.collectAsState(false)
     val period by periods.period.collectAsState()
     val overview = state.data
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,6 +123,8 @@ fun OverviewScreen(
                 )
             }
         }
+
+        if (smsSending) item(key = "sms-progress") { ke.co.scxlabs.synchela.ui.components.SmsSendProgress() }
 
         if (overview == null) {
             item { EmptyFirstRun(refreshing = state.refreshing) }
@@ -636,5 +645,47 @@ private fun SetBalanceSheet(account: AccountSummary, onClose: () -> Unit) {
             Modifier.fillMaxWidth(),
             enabled = !busy,
         )
+
+        // Remove: for a wallet that came in from an old statement or SMS, or one now closed.
+        var confirming by remember { mutableStateOf(false) }
+        if (!confirming) {
+            ke.co.scxlabs.synchela.ui.components.PillButton(
+                "Remove this account", { confirming = true; error = null },
+                Modifier.fillMaxWidth(), style = ke.co.scxlabs.synchela.ui.components.ButtonStyle.SOFT, enabled = !busy,
+            )
+        } else {
+            Text(
+                "Remove ${account.name}? It leaves your accounts and your totals. Its past transactions stay in your ledger.",
+                color = colors.ink2, fontSize = Synchela.fontSizes.sm,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
+                ke.co.scxlabs.synchela.ui.components.PillButton(
+                    "Cancel", { confirming = false },
+                    Modifier.weight(1f), style = ke.co.scxlabs.synchela.ui.components.ButtonStyle.SOFT, enabled = !busy,
+                )
+                ke.co.scxlabs.synchela.ui.components.PillButton(
+                    if (busy) "Removing…" else "Remove",
+                    {
+                        busy = true
+                        scope.launch {
+                            repository.removeAccount(account.id).fold(
+                                onSuccess = {
+                                    toast("${account.name} removed.")
+                                    host.action?.invoke()
+                                    onClose()
+                                },
+                                onFailure = { e ->
+                                    busy = false
+                                    confirming = false
+                                    val api = e as? ke.co.scxlabs.synchela.core.network.ApiError
+                                    error = if (api?.isOffline == true) "You're offline. This needs a connection." else api?.message ?: "Could not remove this account."
+                                },
+                            )
+                        }
+                    },
+                    Modifier.weight(1f), style = ke.co.scxlabs.synchela.ui.components.ButtonStyle.DANGER, enabled = !busy,
+                )
+            }
+        }
     }
 }

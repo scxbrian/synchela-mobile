@@ -24,6 +24,19 @@ VALUES (?, ?, ?, ?);
 nextBatch:
 SELECT * FROM pending_op ORDER BY created_at ASC, id ASC LIMIT ?;
 
+-- SMS go in their own lane: years of old messages must never hold up an entry typed today.
+nextBatchOfKind:
+SELECT * FROM pending_op WHERE kind = ? ORDER BY created_at ASC, id ASC LIMIT ?;
+
+nextBatchExceptKind:
+SELECT * FROM pending_op WHERE kind <> ? ORDER BY created_at ASC, id ASC LIMIT ?;
+
+countOfKind:
+SELECT count(*) FROM pending_op WHERE kind = ?;
+
+countExceptKind:
+SELECT count(*) FROM pending_op WHERE kind <> ?;
+
 countPending:
 SELECT count(*) FROM pending_op;
 

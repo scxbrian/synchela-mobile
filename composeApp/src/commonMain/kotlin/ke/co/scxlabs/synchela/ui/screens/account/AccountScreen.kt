@@ -2,7 +2,6 @@ package ke.co.scxlabs.synchela.ui.screens.account
 
 import ke.co.scxlabs.synchela.ui.components.RefreshOnPull
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import ke.co.scxlabs.synchela.core.prefs.ThemeMode
 import ke.co.scxlabs.synchela.data.remote.PlanDto
 import ke.co.scxlabs.synchela.data.remote.UsageLimitDto
 import ke.co.scxlabs.synchela.domain.format.Money
@@ -71,8 +69,6 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
     RefreshOnPull(false, viewModel::refresh)
     val session by viewModel.session.collectAsState()
     val plan by viewModel.plan.collectAsState()
-    val mode by viewModel.themeMode.collectAsState()
-    val hidden by viewModel.hideBalances.collectAsState()
     val colors = Synchela.colors
     val toast = LocalToast.current
     val me = session ?: return
@@ -86,8 +82,6 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
         }
     }
     val name = me.displayName?.takeIf { it.isNotBlank() } ?: me.email.substringBefore('@')
-    val systemDark = isSystemInDarkTheme()
-    val dark = when (mode) { ThemeMode.SYSTEM -> systemDark; ThemeMode.DARK -> true; ThemeMode.LIGHT -> false }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -101,7 +95,7 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
         contentPadding = screenPadding(),
         verticalArrangement = Arrangement.spacedBy(Synchela.space.s5),
     ) {
-        item { Profile(me, name, busy = state.busy, onEdit = { viewModel.open(AccountSheet.NAME) }, onRemovePhoto = viewModel::removePhoto) }
+        item { Profile(me, name, busy = state.busy, onEdit = { viewModel.open(AccountSheet.NAME) }, onRemovePhoto = viewModel::removePhoto, onPhoto = viewModel::setPhoto) }
 
         item {
             Column {
@@ -121,36 +115,6 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
                         UsageRow("Statement imports this month", plan?.limits?.statements)
                         UsageRow("Auto-categorisation rules", plan?.limits?.rules)
                         UsageRow("Budgeted categories", plan?.limits?.budgets)
-                    }
-                }
-            }
-        }
-
-        item {
-            Column {
-                HubLabel("Account & Preferences")
-                HubMenu {
-                    HubRow("Primary Currency", "Kenyan Shilling (KES)", glyph = "wallet", trailing = { StatusChip("KES") })
-                    HubRow(
-                        "Hide Balances on Home", "Mask net worth and wallet totals in public", glyph = "eye-off",
-                        onClick = { viewModel.setHideBalances(!hidden) },
-                        trailing = { HubSwitch(hidden, viewModel::setHideBalances) },
-                    )
-                    HubRow(
-                        "Dark Appearance",
-                        if (mode == ThemeMode.SYSTEM) "Following your phone's setting" else "Switch between light and dark mode",
-                        glyph = "settings",
-                        onClick = { viewModel.setDark(!dark) },
-                        trailing = { HubSwitch(dark, viewModel::setDark) },
-                    )
-                    if (mode != ThemeMode.SYSTEM) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 64.dp, end = Synchela.space.s3, bottom = Synchela.space.s2),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Eyebrow("Set by you on this phone", Modifier.weight(1f))
-                            ChipButton("Use phone setting", viewModel::followPhone)
-                        }
                     }
                 }
             }
@@ -195,12 +159,12 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
 
 /** .hub-profile: photo, name and email, Edit, and the photo actions. */
 @Composable
-private fun Profile(me: Session, name: String, busy: Boolean, onEdit: () -> Unit, onRemovePhoto: () -> Unit) {
+private fun Profile(me: Session, name: String, busy: Boolean, onEdit: () -> Unit, onRemovePhoto: () -> Unit, onPhoto: (ByteArray?) -> Unit) {
     val colors = Synchela.colors
-    val toast = LocalToast.current
+    val pickPhoto = ke.co.scxlabs.synchela.ui.platform.rememberPhotoPicker(onPhoto)
     Card(Modifier.fillMaxWidth(), padding = PaddingValues(Synchela.space.s5)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Synchela.space.s3)) {
-            Box {
+            Box(Modifier.pressable(enabled = !busy, onClick = pickPhoto)) {
                 Avatar(name, me.avatarUrl, 60.dp)
                 Box(
                     Modifier.align(Alignment.BottomEnd).size(24.dp).background(colors.ink, CircleShape),
@@ -217,7 +181,7 @@ private fun Profile(me: Session, name: String, busy: Boolean, onEdit: () -> Unit
         RowDivider()
         Spacer(Modifier.height(Synchela.space.s3))
         Row(horizontalArrangement = Arrangement.spacedBy(Synchela.space.s2)) {
-            ChipButton("Change photo", { toast("Choosing a photo on the phone arrives in a later update. You can change it on the web.") })
+            ChipButton(if (me.avatarUrl == null) "Add photo" else "Change photo", { if (!busy) pickPhoto() })
             if (me.avatarUrl != null) {
                 Text(
                     "Remove photo",

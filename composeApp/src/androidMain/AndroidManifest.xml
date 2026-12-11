@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Budget alerts and "your messages are in". Asked for in onboarding (Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The receipt scanner. Asked for only when Scan is opened; phones without a camera can
          still pick a photo. -->
     <uses-permission android:name="android.permission.CAMERA" />

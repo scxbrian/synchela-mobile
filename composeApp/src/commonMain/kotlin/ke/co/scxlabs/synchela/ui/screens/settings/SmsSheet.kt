@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -20,42 +19,28 @@ import ke.co.scxlabs.synchela.ui.components.Notice
 import ke.co.scxlabs.synchela.ui.components.NoticeTone
 import ke.co.scxlabs.synchela.ui.components.PillButton
 import ke.co.scxlabs.synchela.ui.components.Sheet
+import ke.co.scxlabs.synchela.ui.components.SmsHistoryChoice
+import ke.co.scxlabs.synchela.ui.components.SmsSendProgress
 import ke.co.scxlabs.synchela.ui.theme.Synchela
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
  * "SMS capture": turn on reading of new M-Pesa and bank messages, and optionally send the
- * last 30 days already on the phone. Only messages from known money senders ever leave it.
+ * last 30 days or everything already on the phone, with a live count while it sends. Only
+ * messages from known money senders ever leave it.
  */
 @Composable
 fun SmsSheet(onClose: () -> Unit) {
     val colors = Synchela.colors
     val capture = koinInject<SmsCapture>()
     val toast = LocalToast.current
-    val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf(capture.enabled) }
-    var busy by remember { mutableStateOf<String?>(null) }
     var count by remember { mutableIntStateOf(capture.capturedCount) }
     var denied by remember { mutableStateOf(false) }
 
     val (_, ask) = rememberSmsPermission { granted ->
         denied = !granted
-        if (granted) { capture.enabled = true; on = true; toast("SMS capture is on.") }
-    }
-
-    fun backfill() {
-        busy = "Reading the last 30 days…"
-        scope.launch {
-            val queued = withContext(Dispatchers.Default) { capture.backfill(30) }
-            busy = if (queued == 0) null else "Sending $queued messages…"
-            capture.send()
-            count = capture.capturedCount
-            busy = null
-            toast(if (queued == 0) "No money messages in the last 30 days." else "Sent $queued messages. New entries appear in your ledger shortly.")
-        }
+        if (granted) { capture.enabled = true; on = true; toast("SMS capture is on. Choose how far back to read.") }
     }
 
     Sheet("SMS capture", onClose) {
@@ -70,18 +55,16 @@ fun SmsSheet(onClose: () -> Unit) {
         if (denied) {
             Notice(message = "Android didn't allow it. Open the phone's Settings → Apps → SyncHela → Permissions → SMS. If it says \"Restricted setting\", first tap ⋮ on the SyncHela app page and choose \"Allow restricted settings\".", tone = NoticeTone.ERROR)
         }
-        busy?.let { Notice(message = it, tone = NoticeTone.INFO) }
-
         if (on) {
             Text("On · $count messages captured", color = colors.accent, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold)
-            PillButton("Add the last 30 days too", ::backfill, Modifier.fillMaxWidth(), enabled = busy == null)
-            Text(
-                "Messages already in your ledger (from a statement or earlier) are recognised and not added twice.",
-                color = colors.ink3, fontSize = Synchela.fontSizes.xs,
-            )
+            SmsSendProgress()
+            SmsHistoryChoice(onQueued = { history, queued ->
+                count = capture.capturedCount
+                toast(if (queued == 0) "No new money messages in ${history.label.lowercase()}." else "Sending $queued messages. You can close this; it carries on.")
+            })
             PillButton(
                 "Turn off", { capture.enabled = false; on = false; toast("SMS capture is off.") },
-                Modifier.fillMaxWidth(), style = ButtonStyle.SOFT, enabled = busy == null,
+                Modifier.fillMaxWidth(), style = ButtonStyle.SOFT,
             )
         } else {
             PillButton(

@@ -16,6 +16,7 @@ sqldelight = "2.1.0"
 koin = "4.1.0"
 lifecycle = "2.9.1"
 androidxActivity = "1.10.1"
+androidxWork = "2.10.1"
 androidMinSdk = "26"
 androidTargetSdk = "35"
 androidCompileSdk = "35"
@@ -25,6 +26,7 @@ mlkitText = "19.0.1"
 mlkitBarcode = "18.3.1"
 
 [libraries]
+androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidxWork" }
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }

@@ -55,7 +55,7 @@ fun TransactionRow(
         ToneBadge(glyph = glyph, tone = tone)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = transaction.title,
+                text = ke.co.scxlabs.synchela.domain.PayeeName.of(transaction.title),
                 color = colors.ink,
                 fontSize = Synchela.fontSizes.base,
                 fontWeight = FontWeight.Bold,

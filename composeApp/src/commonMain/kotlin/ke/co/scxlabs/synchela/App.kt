@@ -171,15 +171,6 @@ fun App() {
     }
 }
 
-/** "Good morning" before noon, "Good afternoon" until five, then "Good evening", in Nairobi. */
-private fun greeting(): String {
-    val hour = Clock.System.now().toLocalDateTime(Nairobi.zone).hour
-    return when {
-        hour < 12 -> "Good morning"
-        hour < 17 -> "Good afternoon"
-        else -> "Good evening"
-    }
-}
 
 @Composable
 private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? = null) {
@@ -193,7 +184,8 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
     val periods = koinInject<PeriodStore>()
     val links = koinInject<AppLinks>()
     val sync = koinInject<SyncEngine>()
-    val pending by sync.pendingCount.collectAsState(initial = 0)
+    // The person's own unsent entries; queued SMS show on their own progress bar.
+    val pending by sync.pendingOwn.collectAsState(initial = 0)
     val uriHandler = LocalUriHandler.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -237,17 +229,14 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
                 if (!route.bare) {
                     TopBar(
                         title = route.title,
-                        displayName = displayName,
                         home = route == Route.Overview,
                         connection = connection,
                         pending = pending,
                         onCheckConnection = { scope.launch { monitor.check() } },
-                        greeting = greeting(),
-                        onAvatar = { navigator.go(Route.Account) },
                         onSettings = { if (route == Route.Settings) navigator.back() else navigator.go(Route.Settings) },
                         onLogo = { navigator.selectTab(Route.Overview) },
                         settingsActive = route == Route.Settings,
-                        avatarUrl = avatarUrl,
+                        onBack = if (navigator.canGoBack) ({ navigator.back() }) else null,
                     )
                 }
                 // Until each screen places its own period controls as the web does, the
@@ -279,6 +268,8 @@ private fun Shell(navigator: Navigator, displayName: String, avatarUrl: String? 
                         current = route,
                         visible = true,
                         onSelect = { navigator.selectTab(it) },
+                        displayName = displayName,
+                        avatarUrl = avatarUrl,
                     )
                 }
             }
@@ -311,7 +302,7 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
             actions = HomeActions(
                 openTransaction = { navigator.go(Route.Transaction(it)) },
                 openLedger = { navigator.selectTab(Route.Ledger) },
-                openInsights = { navigator.selectTab(Route.Insights) },
+                openInsights = { navigator.go(Route.Insights) },
                 openBudgets = { navigator.selectTab(Route.Budgets) },
                 openScan = { navigator.go(Route.Scan) },
                 seePlans = seePlans,
