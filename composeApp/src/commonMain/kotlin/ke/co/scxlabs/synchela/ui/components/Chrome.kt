@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,7 +227,7 @@ fun FloatingNav(
                 Row(
                     modifier = Modifier
                         .height(48.dp)
-                        .then(if (active && tab != Route.Account) Modifier else Modifier.width(48.dp))
+                        .then(if (active) Modifier else Modifier.width(48.dp))
                         .clip(RoundedCornerShape(Synchela.shapes.pill))
                         .background(if (active) colors.accent.copy(alpha = 0.16f) else colors.surface2)
                         .pressable { onSelect(tab) }
@@ -239,15 +238,14 @@ fun FloatingNav(
                 ) {
                     if (tab == Route.Account) {
                         // The person's own photo (or initial) rather than an icon.
-                        Avatar(
-                            displayName, avatarUrl, 32.dp,
-                            Modifier.then(if (active) Modifier.border(2.dp, colors.accent, CircleShape) else Modifier),
-                        )
+                        Avatar(displayName, avatarUrl, if (active) 26.dp else 32.dp)
                     } else {
                         Glyph(glyph, if (active) colors.accent else colors.ink2, size = 22.dp)
                     }
-                    if (active && tab != Route.Account) {
-                        Text(tab.title, color = colors.accent, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (active) {
+                        // Like the other tabs, it opens to say where you are: here, your first name.
+                        val label = if (tab == Route.Account) displayName.trim().substringBefore(' ').ifBlank { tab.title } else tab.title
+                        Text(label, color = colors.accent, fontSize = Synchela.fontSizes.sm, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                 }
             }

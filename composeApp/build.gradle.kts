@@ -170,8 +170,21 @@ android {
                 ?: setting("synchela.apiBase", "SYNCHELA_API_BASE_FALLBACK")
                 ?: "https://CHANGE-ME.ts.net"
             buildConfigField("String", "API_BASE", "\"$releaseApi\"")
-            isMinifyEnabled = false
+            // R8 strips Compose's debug checks and inlines a lot: scrolling is clearly smoother.
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+        // A release-speed build that installs over a debug one (same debug key, same data):
+        // for judging smoothness on a phone. `./gradlew :composeApp:installProfile`.
+        create("profile") {
+            initWith(getByName("release"))
+            val localProps = Properties().apply {
+                rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+            }
+            buildConfigField("String", "API_BASE", "\"${localProps.getProperty("synchela.apiBase") ?: "http://10.0.2.2:8001"}\"")
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     buildFeatures { buildConfig = true }

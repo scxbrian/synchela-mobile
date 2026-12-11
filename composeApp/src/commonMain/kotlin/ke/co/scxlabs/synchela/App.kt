@@ -81,6 +81,7 @@ import ke.co.scxlabs.synchela.ui.screens.overview.OverviewViewModel
 import ke.co.scxlabs.synchela.ui.screens.transaction.TransactionDetailScreen
 import ke.co.scxlabs.synchela.ui.theme.Synchela
 import ke.co.scxlabs.synchela.ui.theme.SynchelaTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.toLocalDateTime
@@ -157,8 +158,19 @@ fun App() {
         val lock = koinInject<ke.co.scxlabs.synchela.core.security.AppLock>()
         val locked by lock.locked.collectAsState()
         val lockScope = rememberCoroutineScope()
+        // Home is heavy to build. Behind the lock at a cold start it waits until the cards have
+        // landed (or until unlocked), so it doesn't stall their animation.
+        var shellReady by remember { mutableStateOf(!locked) }
+        LaunchedEffect(locked) {
+            if (locked) {
+                kotlinx.coroutines.withTimeoutOrNull(4_000) {
+                    ke.co.scxlabs.synchela.ui.screens.lock.LockIntro.settled.first { it }
+                }
+            }
+            shellReady = true
+        }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            Shell(navigator, displayName = name, avatarUrl = current.avatarUrl)
+            if (shellReady) Shell(navigator, displayName = name, avatarUrl = current.avatarUrl)
             if (locked) {
                 ke.co.scxlabs.synchela.ui.screens.lock.LockScreen(
                     lock = lock,
@@ -375,6 +387,7 @@ private fun Screen(route: Route, navigator: Navigator, periods: PeriodStore, see
         Route.Account -> AccountScreen(
             viewModel = koinViewModel<AccountViewModel>(),
             onSeePlans = seePlans,
+            onImport = { navigator.go(Route.ImportStatement) },
         )
         Route.Login, Route.Onboarding -> Unit
     }

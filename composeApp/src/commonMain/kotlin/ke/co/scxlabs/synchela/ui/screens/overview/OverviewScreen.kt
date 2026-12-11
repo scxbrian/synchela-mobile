@@ -103,10 +103,9 @@ fun OverviewScreen(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(space.s4),
     ) {
         if (state.error != null) {
-            item {
+            section {
                 Notice(
                     message = state.error!!,
                     tone = if (state.offline) NoticeTone.WARN else NoticeTone.ERROR,
@@ -116,7 +115,7 @@ fun OverviewScreen(
             }
         }
         if (pending > 0) {
-            item {
+            section {
                 Notice(
                     message = if (pending == 1) "1 entry waiting to be sent." else "$pending entries waiting to be sent.",
                     tone = NoticeTone.INFO,
@@ -124,16 +123,16 @@ fun OverviewScreen(
             }
         }
 
-        if (smsSending) item(key = "sms-progress") { ke.co.scxlabs.synchela.ui.components.SmsSendProgress() }
+        if (smsSending) section(key = "sms-progress") { ke.co.scxlabs.synchela.ui.components.SmsSendProgress() }
 
         if (overview == null) {
-            item { EmptyFirstRun(refreshing = state.refreshing) }
+            section { EmptyFirstRun(refreshing = state.refreshing) }
             return@LazyColumn
         }
 
         val selected = overview.accounts.firstOrNull { it.id == selectedId }
-        item { Hero(overview, selected, onReset = { selectedId = null }, actions = actions) }
-        item {
+        section { Hero(overview, selected, onReset = { selectedId = null }, actions = actions) }
+        section {
             Accounts(
                 overview = overview,
                 selectedId = selectedId,
@@ -142,13 +141,25 @@ fun OverviewScreen(
                 onSelect = { id -> selectedId = if (selectedId == id) null else id },
             )
         }
-        item { PeriodRow(periods) }
-        overview.payroll?.let { payroll -> item { PayrollPills(payroll, actions) } }
-        item { SummaryGrid(overview, period.granularity, period.anchor.toString()) }
-        item { Recent(overview, actions) }
+        section { PeriodRow(periods) }
+        overview.payroll?.let { payroll -> section { PayrollPills(payroll, actions) } }
+        section { SummaryGrid(overview, period.granularity, period.anchor.toString()) }
+        // One list item per row, so each is built as it scrolls in rather than all at once.
+        item(key = "recent-head") { RecentHead(empty = overview.recent.isEmpty(), actions) }
+        overview.recent.forEachIndexed { index, tx ->
+            item(key = "recent-${tx.id}") {
+                RecentRow(first = index == 0, last = index == overview.recent.lastIndex) {
+                    TransactionRow(transaction = tx, onClick = { actions.openTransaction(tx.id) })
+                }
+            }
+        }
     }
     }
 }
+
+/** A Home section with the usual gap under it (the Recent rows go without, to join up). */
+private fun androidx.compose.foundation.lazy.LazyListScope.section(key: Any? = null, content: @Composable () -> Unit) =
+    item(key = key) { Box(Modifier.padding(bottom = 16.dp)) { content() } }
 
 // ---------- Hero ----------
 
@@ -552,17 +563,27 @@ private fun Stat(
 
 // ---------- Recent activity ----------
 
+/** The top of the "Recent activity" card; its rows follow as their own list items. */
 @Composable
-private fun Recent(overview: Overview, actions: HomeActions) {
-    Card {
+private fun RecentHead(empty: Boolean, actions: HomeActions) {
+    val shape = RoundedCornerShape(topStart = Synchela.shapes.card, topEnd = Synchela.shapes.card,
+        bottomStart = if (empty) Synchela.shapes.card else 0.dp, bottomEnd = if (empty) Synchela.shapes.card else 0.dp)
+    Column(Modifier.fillMaxWidth().surface(shape, depth = null)
+        .padding(start = Synchela.space.s4, end = Synchela.space.s4, top = Synchela.space.s4, bottom = if (empty) Synchela.space.s4 else 0.dp)) {
         CardHead("Recent activity", linkLabel = "View all", onLink = actions.openLedger)
-        if (overview.recent.isEmpty()) {
-            Text("Nothing recorded in this period yet.", color = Synchela.colors.ink3, fontSize = Synchela.fontSizes.sm)
-        }
-        overview.recent.forEachIndexed { index, tx ->
-            if (index > 0) RowDivider()
-            TransactionRow(transaction = tx, onClick = { actions.openTransaction(tx.id) })
-        }
+        if (empty) Text("Nothing recorded in this period yet.", color = Synchela.colors.ink3, fontSize = Synchela.fontSizes.sm)
+    }
+}
+
+/** One row of the "Recent activity" card, drawn so the rows join into one card. */
+@Composable
+private fun RecentRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val r = Synchela.shapes.card
+    val shape = RoundedCornerShape(bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
+    Column(Modifier.fillMaxWidth().surface(shape, depth = null)
+        .padding(start = Synchela.space.s4, end = Synchela.space.s4, bottom = if (last) Synchela.space.s4 else 0.dp)) {
+        if (!first) RowDivider()
+        content()
     }
 }
 

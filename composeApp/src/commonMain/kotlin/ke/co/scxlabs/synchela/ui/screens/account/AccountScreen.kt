@@ -64,7 +64,7 @@ import ke.co.scxlabs.synchela.ui.theme.Synchela
  * Paying happens on the web only, so the plan row opens the web plans page.
  */
 @Composable
-fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
+fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit, onImport: () -> Unit = {}) {
     val state by viewModel.state.collectAsState()
     RefreshOnPull(false, viewModel::refresh)
     val session by viewModel.session.collectAsState()
@@ -87,6 +87,13 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
         state.message?.let {
             toast(it)
             viewModel.messageShown()
+        }
+    }
+
+    LaunchedEffect(state.resetDone) {
+        if (state.resetDone) {
+            viewModel.resetHandled()
+            onImport()
         }
     }
 
@@ -134,6 +141,18 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
                     HubRow("Change Password", "Update your SyncHela login password", glyph = "lock", onClick = { viewModel.open(AccountSheet.PASSWORD) })
                     LockSettings()
                     HubRow("Sign Out", "End your current session on this device", glyph = "logout", onClick = { viewModel.open(AccountSheet.SIGN_OUT) }, trailing = null)
+                }
+            }
+        }
+
+        item {
+            Column {
+                HubLabel("Reset and deletion")
+                HubMenu {
+                    HubRow(
+                        "Reset financial data", "Delete all transactions & uploads without deleting your account",
+                        glyph = "settings", danger = true, onClick = { viewModel.open(AccountSheet.RESET) },
+                    )
                     RowDivider(Modifier.padding(horizontal = Synchela.space.s2))
                     HubRow("Delete Account", "Permanently erase your profile and financial data", glyph = "trash", danger = true, onClick = { viewModel.open(AccountSheet.DELETE) })
                 }
@@ -144,6 +163,7 @@ fun AccountScreen(viewModel: AccountViewModel, onSeePlans: () -> Unit) {
     when (state.sheet) {
         AccountSheet.NAME -> NameSheet(name, state.busy, state.sheetError, viewModel::saveName) { viewModel.open(null) }
         AccountSheet.PASSWORD -> PasswordSheet(state.busy, state.sheetError, viewModel::changePassword) { viewModel.open(null) }
+        AccountSheet.RESET -> ke.co.scxlabs.synchela.ui.screens.settings.ResetSheet(state.busy, state.sheetError, viewModel::reset) { viewModel.open(null) }
         AccountSheet.DELETE -> DeleteSheet(me, state.busy, state.sheetError, viewModel::deleteAccount) { viewModel.open(null) }
         AccountSheet.SIGN_OUT -> Sheet("Sign out?", { viewModel.open(null) }) {
             Text(

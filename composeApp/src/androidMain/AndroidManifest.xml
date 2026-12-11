@@ -28,6 +28,8 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Synchela">
+        <!-- Lets `simpleperf` measure a release build from a computer; it grants nothing else. -->
+        <profileable android:shell="true" />
 
         <!-- Fetch the on-device text and QR readers at install, so the first scan works offline. -->
         <meta-data

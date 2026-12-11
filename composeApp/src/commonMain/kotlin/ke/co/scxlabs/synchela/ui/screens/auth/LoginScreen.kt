@@ -181,15 +181,20 @@ private val REST = listOf(Triple(-0.12f, -0.34f, -14f), Triple(0.16f, -0.08f, -9
 
 /** The three cards; each slides in from the right and settles into the fan, back card first. */
 @Composable
-fun WalletFan(modifier: Modifier = Modifier) {
+fun WalletFan(modifier: Modifier = Modifier, onSettled: () -> Unit = {}) {
     val progress = remember { CARDS.map { Animatable(0f) } }
     LaunchedEffect(Unit) {
-        progress.forEachIndexed { i, anim ->
+        // A cold start draws its first frames slowly (the app is still loading). Cards set off
+        // then would move while nothing is drawn and appear to jump, so they wait until the
+        // screen is drawing smoothly: three quick frames in a row, or 2.5 s at most.
+        awaitSmoothFrames()
+        progress.mapIndexed { i, anim ->
             launch {
                 delay(120L * i)
                 anim.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow))
             }
-        }
+        }.forEach { it.join() }
+        onSettled()
     }
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         // The fan is about 1.25 card widths tall. When the keypad takes room, the whole fan is
@@ -200,11 +205,14 @@ fun WalletFan(modifier: Modifier = Modifier) {
         Box(Modifier.graphicsLayer { scaleX = fit; scaleY = fit }, contentAlignment = Alignment.Center) {
         CARDS.forEachIndexed { i, card ->
             val (x, y, tilt) = REST[i]
-            val p = progress[i].value
+            val anim = progress[i]
             Box(
                 Modifier
                     .width(cardWidth).height(cardHeight)
                     .graphicsLayer {
+                        // Read here, not in composition: each frame only moves the drawn card,
+                        // instead of rebuilding three cards of text and shadow.
+                        val p = anim.value
                         val w = cardWidth.toPx()
                         translationX = x * w + (1f - p) * w * 0.9f
                         translationY = y * w + (1f - p) * w * 0.1f
@@ -218,6 +226,18 @@ fun WalletFan(modifier: Modifier = Modifier) {
             ) { CardFace(card) }
         }
         }
+    }
+}
+
+/** Returns once three frames in a row came within 50 ms of each other, or after 2.5 s. */
+private suspend fun awaitSmoothFrames() {
+    val start = androidx.compose.runtime.withFrameNanos { it }
+    var last = start
+    var quick = 0
+    while (quick < 3 && last - start < 2_500_000_000L) {
+        val now = androidx.compose.runtime.withFrameNanos { it }
+        quick = if (now - last < 50_000_000L) quick + 1 else 0
+        last = now
     }
 }
 

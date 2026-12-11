@@ -21,12 +21,8 @@ data class SettingsUiState(
     /** Account ids being synced right now. */
     val syncing: Set<String> = emptySet(),
     val legal: LegalDoc? = null,
-    val resetting: Boolean = false,
     val busy: Boolean = false,
-    val resetError: String? = null,
     val message: String? = null,
-    /** Set after a reset so the screen can move on to Import, as the web does. */
-    val resetDone: Boolean = false,
 )
 
 class SettingsViewModel(
@@ -86,25 +82,6 @@ class SettingsViewModel(
     }
 
     fun openLegal(doc: LegalDoc?) = _state.update { it.copy(legal = doc) }
-
-    fun openReset(open: Boolean) = _state.update { it.copy(resetting = open, resetError = null) }
-
-    fun reset(keepStructure: Boolean) {
-        _state.update { it.copy(busy = true, resetError = null) }
-        viewModelScope.launch {
-            val result = account.resetLedger(keepStructure)
-            val error = result.exceptionOrNull() as? ApiError
-            _state.update {
-                if (result.isSuccess) it.copy(busy = false, resetting = false, resetDone = true, message = "Financial data cleared. Ready for fresh uploads.")
-                else it.copy(
-                    busy = false,
-                    resetError = if (error?.isOffline == true) "You're offline. Resetting needs a connection." else error?.message ?: "Could not reset your data.",
-                )
-            }
-        }
-    }
-
-    fun resetHandled() = _state.update { it.copy(resetDone = false) }
 
     fun say(text: String) = _state.update { it.copy(message = text) }
 

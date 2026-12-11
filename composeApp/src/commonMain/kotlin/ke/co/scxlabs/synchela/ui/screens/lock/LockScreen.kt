@@ -54,6 +54,7 @@ import ke.co.scxlabs.synchela.ui.components.rememberPinEntry
 import ke.co.scxlabs.synchela.ui.screens.auth.WalletFan
 import ke.co.scxlabs.synchela.ui.theme.Synchela
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -71,6 +72,7 @@ fun LockScreen(lock: AppLock, name: String, avatarUrl: String?, onSignOut: () ->
     var checking by remember { mutableStateOf(false) }
     var autoTried by remember { mutableStateOf(false) }
     val entry = rememberPinEntry(lock.pinLength)
+    remember { LockIntro.settled.value = false } // the cards play again each time it locks
 
     fun biometric() {
         if (checking) return
@@ -89,7 +91,9 @@ fun LockScreen(lock: AppLock, name: String, avatarUrl: String?, onSignOut: () ->
         when (bioOn) {
             true -> if (!autoTried) {
                 autoTried = true
-                delay(450)
+                // After the cards land: the system prompt would cut their animation short.
+                kotlinx.coroutines.withTimeoutOrNull(4_000) { LockIntro.settled.first { it } }
+                delay(150)
                 biometric()
             }
             // No biometrics: let the cards and name show for a moment, then open the keypad.
@@ -110,7 +114,7 @@ fun LockScreen(lock: AppLock, name: String, avatarUrl: String?, onSignOut: () ->
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = Synchela.space.s5), horizontalAlignment = Alignment.CenterHorizontally) {
-            WalletFan(Modifier.fillMaxWidth().weight(1f))
+            WalletFan(Modifier.fillMaxWidth().weight(1f), onSettled = { LockIntro.settled.value = true })
 
             Avatar(name, avatarUrl, 64.dp, Modifier.border(3.dp, colors.surface, CircleShape))
             Spacer(Modifier.height(Synchela.space.s2))
@@ -176,6 +180,11 @@ fun LockScreen(lock: AppLock, name: String, avatarUrl: String?, onSignOut: () ->
             Spacer(Modifier.height(Synchela.space.s2))
         }
     }
+}
+
+/** Whether the lock screen's cards have landed; Home and the fingerprint prompt wait for it. */
+object LockIntro {
+    val settled = kotlinx.coroutines.flow.MutableStateFlow(false)
 }
 
 private fun bioGlyph(kind: BiometricKind) = if (kind == BiometricKind.FACE) "face" else "fingerprint"

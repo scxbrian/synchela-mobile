@@ -63,8 +63,9 @@ import ke.co.scxlabs.synchela.ui.theme.toneColors
 
 /**
  * Settings: the app and your data. A balance-discrepancy card when the Pro check finds one,
- * then Appearance, Your data (SMS, import, export), Notifications, About, and Reset.
- * Account (the photo in the bottom bar) holds what is about you: profile, plan, security.
+ * then Appearance, Your data (SMS, import, export), Notifications and About.
+ * Account (the photo in the bottom bar) holds what is about you: profile, plan, security,
+ * and "Reset and deletion".
  */
 @Composable
 fun SettingsScreen(
@@ -97,12 +98,6 @@ fun SettingsScreen(
         state.message?.let {
             toast(it)
             viewModel.messageShown()
-        }
-    }
-    LaunchedEffect(state.resetDone) {
-        if (state.resetDone) {
-            viewModel.resetHandled()
-            onImport()
         }
     }
 
@@ -190,20 +185,9 @@ fun SettingsScreen(
             }
         }
 
-        item {
-            HubMenu {
-                HubRow(
-                    "Reset financial data", "Delete all transactions & uploads without deleting your account",
-                    leading = { ToneTile("trash", Tone.CORAL) },
-                    onClick = { viewModel.openReset(true) },
-                    titleColor = colors.negInk,
-                )
-            }
-        }
     }
 
     state.legal?.let { doc -> LegalSheet(doc) { viewModel.openLegal(null) } }
-    if (state.resetting) ResetSheet(state.busy, state.resetError, viewModel::reset) { viewModel.openReset(false) }
 }
 
 /** .tile--circle with a category tone. */
@@ -300,8 +284,9 @@ private fun bold(source: String) = buildAnnotatedString {
     }
 }
 
+/** Used by Account's "Reset and deletion". */
 @Composable
-private fun ResetSheet(busy: Boolean, error: String?, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
+internal fun ResetSheet(busy: Boolean, error: String?, onConfirm: (Boolean) -> Unit, onDismiss: () -> Unit) {
     val colors = Synchela.colors
     var keep by remember { mutableStateOf(true) }
     var typed by remember { mutableStateOf("") }

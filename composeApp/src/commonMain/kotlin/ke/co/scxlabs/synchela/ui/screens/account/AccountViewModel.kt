@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Which sheet is open on the Account page. */
-enum class AccountSheet { NAME, PASSWORD, DELETE, SIGN_OUT }
+enum class AccountSheet { NAME, PASSWORD, RESET, DELETE, SIGN_OUT }
 
 data class AccountUiState(
     val sheet: AccountSheet? = null,
@@ -27,6 +27,8 @@ data class AccountUiState(
     val sheetError: String? = null,
     /** A one-off line for the toast. */
     val message: String? = null,
+    /** The ledger was just wiped: the screen moves on to Import. */
+    val resetDone: Boolean = false,
 )
 
 class AccountViewModel(
@@ -102,6 +104,24 @@ class AccountViewModel(
         viewModelScope.launch { account.refreshPlan() }
         viewModelScope.launch { auth.confirm() }
     }
+
+    /** "Reset financial data": wipes the ledger, keeps the login (and, if asked, the wallets). */
+    fun reset(keepStructure: Boolean) {
+        _state.update { it.copy(busy = true, sheetError = null) }
+        viewModelScope.launch {
+            val result = account.resetLedger(keepStructure)
+            val error = result.exceptionOrNull() as? ApiError
+            _state.update {
+                if (result.isSuccess) it.copy(busy = false, sheet = null, resetDone = true, message = "Financial data cleared. Ready for fresh uploads.")
+                else it.copy(
+                    busy = false,
+                    sheetError = if (error?.isOffline == true) "You're offline. Resetting needs a connection." else error?.message ?: "Could not reset your data.",
+                )
+            }
+        }
+    }
+
+    fun resetHandled() = _state.update { it.copy(resetDone = false) }
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
