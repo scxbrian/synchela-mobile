@@ -72,6 +72,7 @@ class LedgerRepository(
                 db.transactionQueries.upsert(
                     id = tx.id,
                     occurred_on = tx.occurredOn,
+                    occurred_at = tx.occurredAt,
                     kind = tx.kind,
                     title = tx.title,
                     amount_minor = tx.amountMinor,

@@ -62,6 +62,7 @@ data class AccountRefDto(val id: String? = null, val name: String? = null)
 data class TransactionDto(
     val id: String,
     @SerialName("occurred_on") val occurredOn: String,
+    @SerialName("occurred_at") val occurredAt: String? = null,
     val kind: String,
     val title: String,
     @SerialName("amount_minor") val amountMinor: Long = 0,

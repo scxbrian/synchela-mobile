@@ -1,0 +1,2 @@
+-- Version 1 -> 2: each cached transaction keeps its exact time, for ordering within a day.
+ALTER TABLE ledger_transaction ADD COLUMN occurred_at TEXT;

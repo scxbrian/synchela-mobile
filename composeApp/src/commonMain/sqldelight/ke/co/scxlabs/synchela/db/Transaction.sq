@@ -4,6 +4,9 @@
 CREATE TABLE ledger_transaction (
     id              TEXT    NOT NULL PRIMARY KEY,
     occurred_on     TEXT    NOT NULL,
+    -- The exact moment (ISO-8601), so a day's entries keep their time order. Null for rows
+    -- cached before the server sent it; those sort after the timed ones of their day.
+    occurred_at     TEXT,
     kind            TEXT    NOT NULL,
     title           TEXT    NOT NULL,
     amount_minor    INTEGER NOT NULL,
@@ -22,11 +25,12 @@ CREATE INDEX ledger_transaction_period ON ledger_transaction(period_key, occurre
 
 upsert:
 INSERT INTO ledger_transaction(
-    id, occurred_on, kind, title, amount_minor, fee_minor, category,
+    id, occurred_on, occurred_at, kind, title, amount_minor, fee_minor, category,
     account_id, account_name, to_account_id, to_account_name, source, period_key, synced_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     occurred_on = excluded.occurred_on,
+    occurred_at = excluded.occurred_at,
     kind = excluded.kind,
     title = excluded.title,
     amount_minor = excluded.amount_minor,
@@ -43,11 +47,11 @@ ON CONFLICT(id) DO UPDATE SET
 selectByPeriod:
 SELECT * FROM ledger_transaction
 WHERE period_key = ?
-ORDER BY occurred_on DESC, id DESC
+ORDER BY occurred_on DESC, occurred_at DESC, id DESC
 LIMIT ? OFFSET ?;
 
 selectRecent:
-SELECT * FROM ledger_transaction ORDER BY occurred_on DESC, id DESC LIMIT ?;
+SELECT * FROM ledger_transaction ORDER BY occurred_on DESC, occurred_at DESC, id DESC LIMIT ?;
 
 selectOne:
 SELECT * FROM ledger_transaction WHERE id = ?;
